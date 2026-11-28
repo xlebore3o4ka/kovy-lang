@@ -24,6 +24,16 @@ int* c = [] of int
 ```
 
 - Elements are separated by commas. A trailing comma is accepted.
+- Layout inside `[...]` is free-form. Elements may span lines and the closing
+  bracket may be indented independently. Newlines are not separators, so
+  commas are still required.
+
+```kovy
+int** matrix = [
+  [1, 0],
+  [0, 1],
+]
+```
 - An empty literal requires `of T`; otherwise the element type cannot be
   inferred.
 - `of T` is optional for a non-empty literal.
@@ -195,3 +205,5 @@ int* p = [1, true]
   context, mutable elements
 - `tests/tPtr.nim`: allocation, nested literals, function elements, writes
   through elements
+- `tests/tLayout.nim`: multi-line arrays, nested arrays, comments inside
+  literals, and independent closing-bracket indentation

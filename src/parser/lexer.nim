@@ -21,6 +21,10 @@ type
     indentType*: char = '\0'
     pendingDedents*: int
 
+    # Number of currently open `(`/`[` groups. While positive, newlines and
+    # leading whitespace are trivia: no `tkEOS`, `tkIndent`, or `tkDedent`.
+    groupDepth*: int
+
     eosLine*: Positive = 1
     eosCol*: Positive = 1
 
@@ -67,6 +71,30 @@ proc skipCommentLine(self: Lexer) =
     self.advance()
   while self.peek() in {'\n', '\r'}:
     self.advance()
+
+proc skipGroupTrivia(self: Lexer) =
+  ## Skips layout inside a group. Indentation is deliberately not inspected,
+  ## so continuation lines cannot change the block indentation stack or trigger
+  ## `errIndent` by mixing tabs and spaces.
+  while true:
+    let c = self.peek()
+    if c in {' ', '\t', '\r', '\n'}:
+      self.advance()
+    elif self.startsLineComment():
+      self.skipLineComment()
+    else:
+      break
+
+proc trackGroup(self: Lexer, token: Token) =
+  ## Updates the delimiter depth after a token is lexed.
+  case token.kind
+  of tkLBracket, tkLParen:
+    inc self.groupDepth
+  of tkRBracket, tkRParen:
+    if self.groupDepth > 0:
+      dec self.groupDepth
+  else:
+    discard
 
 proc onlyWhitespaceBefore(self: Lexer): bool =
   ## True when everything before the current position on this line is
@@ -162,7 +190,10 @@ proc nextTok*(self: Lexer): Token =
     self.hasPeekedToken = false
     return
 
-  if self.atLineStart:
+  if self.groupDepth > 0:
+    self.skipGroupTrivia()
+    self.atLineStart = false
+  elif self.atLineStart:
     if self.handleIndentation():
       result = self.peekedToken
       self.hasPeekedToken = false
@@ -251,6 +282,8 @@ proc nextTok*(self: Lexer): Token =
       self.advance()
       self.errors.add newError(errUnknownCharacter, self.file, line, col, 1, c)
       result = newToken(tkInvalid, $c, line, col, self.file)
+
+  self.trackGroup(result)
 
   if result.kind == tkEOS:
     if self.lastWasEos:

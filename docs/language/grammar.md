@@ -20,6 +20,10 @@ x | y      alternative
 `EOS` is a newline-derived or semicolon-derived statement separator. `INDENT`
 and `DEDENT` are synthetic indentation tokens. `EOF` ends the file.
 
+Inside `(...)` and `[...]`, newlines and leading whitespace are trivia: the
+lexer does not produce `EOS`, `INDENT`, or `DEDENT` there. Commas still
+separate array elements and arguments.
+
 Comments start with `--` and run to the end of the line. They are removed by
 the lexer and do not appear in the grammar; there are no block comments.
 

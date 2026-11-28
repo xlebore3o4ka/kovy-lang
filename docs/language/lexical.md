@@ -136,7 +136,10 @@ Use `not`.
 ### Line structure
 
 The lexer emits synthetic `tkEOS` tokens at line boundaries. Leading
-indentation emits `tkIndent` and `tkDedent`. The full algorithm is in
+indentation emits `tkIndent` and `tkDedent`. Inside `(...)` and `[...]`,
+newlines and indentation are trivia: no synthetic tokens are produced until the
+last delimiter closes. See
+[SEM-INDENT-GROUPS](indentation.md#SEM-INDENT-GROUPS). The full algorithm is in
 [indentation](indentation.md#KOVY-INDENTATION).
 
 Example:
@@ -169,6 +172,8 @@ Inconsistent dedentation also reuses this error kind; see
 ## Tests
 
 - `tests/tComments.nim`: whole-line, trailing, indented, and EOF comments.
+- `tests/tLayout.nim`: newlines and indentation inside parentheses and
+  brackets.
 - `tests/tFunc.nim`: parameter and declaration spacing tests exercise lexing.
 - `tests/tSema.nim`: unknown-symbol and array tests exercise real programs.
 - Lexer behavior is also covered indirectly by every test in `tests/`.

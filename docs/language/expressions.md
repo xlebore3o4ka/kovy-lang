@@ -54,8 +54,10 @@ an expected function type. Mutable symbols carry write permission; see
 postfix = primary { "(" [ expression { "," expression } [ "," ] ] ")" } ;
 ```
 
-Calls are postfix and may chain: `get()(1)`. A trailing comma is allowed.
-Arguments are positional; there are no named arguments or default values.
+Calls are postfix and may chain: `get()(1)`. A trailing comma is allowed, and
+the argument list may span multiple lines because layout inside `(...)` is
+free-form. Arguments are positional; there are no named arguments or default
+values.
 A call expression is parsed by `parsePostfix`, so a postfix call binds tighter
 than unary `#` and `addr`.
 
@@ -220,3 +222,4 @@ a void call directly and prefixes other expression values with `discard`.
 - `tests/tSema.nim`: array inference, unknown-symbol suggestions
 - `tests/tFunc.nim`: calls, function values, overloads
 - `tests/tPtr.nim`: dereference, addr, pointer arithmetic, function pointers
+- `tests/tLayout.nim`: multi-line calls, parameters, and grouped expressions

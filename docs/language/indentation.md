@@ -70,6 +70,36 @@ An inline block contains exactly one statement. If it is followed by an
 indented block instead of an end-of-statement, the parser reports
 `ERR-errIndent`.
 
+## Layout inside groups
+
+<a id="SEM-INDENT-GROUPS"></a>
+### Parentheses and brackets
+
+Inside `(...)` and `[...]`, layout is free-form. While at least one grouping
+delimiter is open, the lexer:
+
+- treats newlines, blank lines, comments, and leading whitespace as trivia;
+- does not emit `tkEOS`, `tkIndent`, or `tkDedent`;
+- does not inspect or record the indentation character.
+
+The block indentation stack is left untouched, so a closing delimiter may be
+indented independently of the enclosing block:
+
+```kovy
+int** lines = [
+    [0, 0, 1, 0],
+    [0, 1, 1, 1],
+  ]
+```
+
+A newline inside a group is not a separator: list elements still require
+commas. Explicit `;` remains an ordinary `tkEOS` and is not accepted inside an
+array literal or argument list. After the last delimiter closes, the next
+newline resumes normal statement and indentation handling.
+
+This applies uniformly to array literals, calls, grouped expressions, function
+parameters, and function types.
+
 ## Parser block rules
 
 <a id="SEM-INDENT-BLOCK"></a>
@@ -117,5 +147,7 @@ a forward declaration, not an empty body.
 ## Implementation
 
 - `src/parser/lexer.nim`: `handleIndentation`, `handleIndentDedent`,
-  `nextTok`, `emitDedentsIfNeeded`.
+  `nextTok`, `emitDedentsIfNeeded`, `skipGroupTrivia`, `trackGroup`.
 - `src/parser/parser.nim`: `parseBlock`, `parseStmts`.
+- `tests/tLayout.nim`: multi-line arrays, calls, parameters, groups, comments,
+  mixed indentation inside groups, and indentation checks outside groups.
