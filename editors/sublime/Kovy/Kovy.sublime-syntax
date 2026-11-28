@@ -343,7 +343,7 @@ contexts:
       scope: keyword.operator.assignment.kovy
     - match: '[+\-]'
       scope: keyword.operator.arithmetic.kovy
-    - match: '[*/]'
+    - match: '[*/%]'
       scope: keyword.operator.arithmetic.kovy
     - match: '#+'
       scope: keyword.operator.dereference.kovy
