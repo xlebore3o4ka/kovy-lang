@@ -21,8 +21,29 @@ Spaces, tabs, carriage returns, and newlines are whitespace. `\n` and `\r`
 advance lines; `\r\n` is accepted. Horizontal whitespace is skipped except
 when it determines indentation (see [indentation](indentation.md#KOVY-INDENTATION)).
 
-There are no comments. `#` is the dereference operator, not a comment marker.
 There are no string, character, or raw-string literals.
+
+## Comments
+
+<a id="SYN-LEX-COMMENTS"></a>
+### Comments
+
+A `--` sequence starts a comment that runs to the end of the line:
+
+```kovy
+-- a whole-line comment
+int x = 1 -- a trailing comment
+```
+
+Comments are not tokens and are removed by the lexer. A comment ends at a
+newline or at end of file, so the final line does not need a trailing newline.
+There are no block comments. `#` remains the dereference operator, not a
+comment marker.
+
+A line containing only whitespace and a comment is ignored like a blank line.
+Its indentation is not inspected, so a comment cannot introduce an indentation
+level or trigger `ERR-errIndent` by mixing tabs and spaces. See
+[indentation](indentation.md#KOVY-INDENTATION).
 
 ## Identifiers
 
@@ -146,6 +167,7 @@ Inconsistent dedentation also reuses this error kind; see
 
 ## Tests
 
+- `tests/tComments.nim`: whole-line, trailing, indented, and EOF comments.
 - `tests/tFunc.nim`: parameter and declaration spacing tests exercise lexing.
 - `tests/tSema.nim`: unknown-symbol and array tests exercise real programs.
 - Lexer behavior is also covered indirectly by every test in `tests/`.

@@ -6,7 +6,7 @@
 <a id="KOVY-GUIDE-POINTERS"></a>
 A pointer is written with a postfix `*`: `int*` is a pointer to `int`, and
 `int**` is a pointer to `int*`. Allocation is explicit with `alloc`.
-Dereference is `#`; there are no comments.
+Dereference is `#`; comments start with `--` and run to the end of the line.
 
 ## Allocation
 

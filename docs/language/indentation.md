@@ -29,6 +29,11 @@ Blank lines, including whitespace-only lines, do not create indentation
 tokens. They also do not cancel a pending `tkEOS` from the previous content
 line.
 
+Comment-only lines (`-- ...`) are treated like blank lines. Their leading
+whitespace is skipped without being inspected, so comments can use spaces in a
+tab-indented file (or vice versa) without changing the indentation character or
+reporting `ERR-errIndent`.
+
 ## Indent and dedent example
 
 <a id="EX-INDENT-BLOCK"></a>

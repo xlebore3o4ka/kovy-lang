@@ -42,6 +42,42 @@ proc skipHorizontalWhitespaces*(self: Lexer) =
   while self.peek() in {' ', '\t', '\r'}:
     self.advance()
 
+proc startsLineComment(self: Lexer): bool =
+  self.peek() == '-' and self.pos + 1 < self.source.len and
+    self.source[self.pos + 1] == '-'
+
+proc skipLineComment(self: Lexer) =
+  while self.peek() notin {'\n', '\0'}:
+    self.advance()
+
+proc atCommentLine(self: Lexer): bool =
+  ## True when the current logical line contains only whitespace and a
+  ## `--` comment.
+  var i = self.pos
+  while i < self.source.len and self.source[i] in {' ', '\t', '\r'}:
+    inc i
+  result = i + 1 < self.source.len and
+    self.source[i] == '-' and self.source[i + 1] == '-'
+
+proc skipCommentLine(self: Lexer) =
+  ## Consumes a comment-only line, including its indentation and newline. The
+  ## indentation is deliberately not inspected, so comments cannot change the
+  ## file's indentation character or stack.
+  while self.peek() notin {'\n', '\0'}:
+    self.advance()
+  while self.peek() in {'\n', '\r'}:
+    self.advance()
+
+proc onlyWhitespaceBefore(self: Lexer): bool =
+  ## True when everything before the current position on this line is
+  ## whitespace. Used to tell a comment-only first line from an inline comment.
+  var i = self.pos - 1
+  while i >= 0 and self.source[i] != '\n':
+    if self.source[i] notin {' ', '\t', '\r'}:
+      return false
+    dec i
+  result = true
+
 proc emitDedentsIfNeeded(self: Lexer): bool =
   while self.indentStack.len > 1:
     discard self.indentStack.pop()
@@ -70,6 +106,11 @@ proc handleIndentDedent(self: Lexer; spaces: Natural, indentText = ""): bool =
 
 proc handleIndentation(self: Lexer): bool =
   while true:
+    # A comment-only line is transparent: skip it before inspecting its
+    # indentation so it cannot introduce or mix indentation characters.
+    if self.atCommentLine():
+      self.skipCommentLine()
+      continue
     case self.peek()
     of ' ', '\t':
       break
@@ -144,6 +185,17 @@ proc nextTok*(self: Lexer): Token =
     return
 
   self.skipHorizontalWhitespaces()
+  if self.startsLineComment():
+    let commentOnly = self.onlyWhitespaceBefore()
+    self.skipLineComment()
+    if commentOnly:
+      # The first line has no `atLineStart` handling yet. Treat it like an
+      # empty line so it cannot emit a leading EOS.
+      while self.peek() in {'\n', '\r'}:
+        self.advance()
+      self.atLineStart = true
+      result = self.nextTok()
+      return
 
   block:
     let line = self.line

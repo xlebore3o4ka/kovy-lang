@@ -91,8 +91,8 @@ unary = ( "+" | "-" | "not" | "#" | "addr" ) unary | postfix ;
 | `#x` | pointer after stripping `mut` | pointee type; mutable if the pointer expression grants write |
 | `addr x` | mutable expression | pointer to its type; never grants write by itself |
 
-`#` is dereference, not a comment introducer. `addr` requires a mutable lvalue
-or a mutable-returning call. `alloc` and array literals are not considered
+`#` is dereference, not a comment introducer; comments start with `--`. `addr`
+requires a mutable lvalue or a mutable-returning call. `alloc` and array literals are not considered
 writable by themselves; bind them to a mutable pointer symbol before writing.
 
 The postfix call binding is important. These two forms parse differently:

@@ -20,6 +20,9 @@ x | y      alternative
 `EOS` is a newline-derived or semicolon-derived statement separator. `INDENT`
 and `DEDENT` are synthetic indentation tokens. `EOF` ends the file.
 
+Comments start with `--` and run to the end of the line. They are removed by
+the lexer and do not appear in the grammar; there are no block comments.
+
 ## Program
 
 <a id="SYN-GRAMMAR-PROGRAM"></a>
