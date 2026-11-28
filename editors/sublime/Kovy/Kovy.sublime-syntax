@@ -277,18 +277,25 @@ contexts:
     - match: '\b({{type_keyword}})\b'
       scope: storage.type.primitive.kovy
 
-  # A named call target.  The argument list is a separate context so a chained
-  # call such as `foo()(1)` or `(#p)()` can reuse it through `postfix`.
+  # A named call target.  The opening parenthesis is consumed by its own
+  # context so that a later `(` inside the arguments starts grouping or a
+  # nested call instead of being mistaken for another argument list.
   call:
     - match: '({{ident}})(?=[ \t]*\()'
       captures:
         1: entity.name.function.call.kovy
-      push: call-arguments
+      push: call-open
+
+  call-open:
+    - meta_content_scope: meta.function-call.arguments.kovy
+    - match: '[ \t]*\('
+      # `set` ends meta_content_scope before this delimiter, so add the
+      # argument-list meta explicitly to keep both call delimiters structural.
+      scope: meta.function-call.arguments.kovy punctuation.section.arguments.begin.kovy
+      set: call-arguments
 
   call-arguments:
     - meta_content_scope: meta.function-call.arguments.kovy
-    - match: '[ \t]*\('
-      scope: punctuation.section.arguments.begin.kovy
     - match: '\)'
       # `set` ends meta_content_scope before this delimiter, so add the
       # argument-list meta explicitly to keep both call delimiters structural.
@@ -302,7 +309,7 @@ contexts:
   # calls are common in Kovy because function values are first class.
   postfix:
     - match: '(?=[ \t]*\()'
-      push: call-arguments
+      push: call-open
     - match: '(?=[\s\S])'
       pop: true
 
