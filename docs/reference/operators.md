@@ -18,6 +18,7 @@ exact typing rule in sema.
 | `-` | `tkMinus` | unary and binary | left binary, prefix unary | `int` |
 | `*` | `tkStar` | binary and type suffix | left binary | `int`; `T*` in a type |
 | `/` | `tkSlash` | binary | left | `int`; emitted as Nim `div` |
+| `%` | `tkPercent` | binary | left | `int`; emitted as Nim `mod` |
 | `>` | `tkGt` | binary | left | `bool` |
 | `<` | `tkLt` | binary | left | `bool` |
 | `>=` | `tkGe` | binary | left | `bool` |
@@ -62,7 +63,7 @@ operators, but postfix calls bind tighter than unary operators:
 
 | Group | Operators | Operands | Result |
 |---|---|---|---|
-| multiplicative | `*`, `/` | `int` / `numberLiteral` | `int` |
+| multiplicative | `*`, `/`, `%` | `int` / `numberLiteral` | `int` |
 | additive | `+`, `-` | `int` / `numberLiteral` | `int` |
 | ordered comparison | `<`, `>`, `<=`, `>=` | `int` / `numberLiteral` | `bool` |
 | equality | `==`, `!=` | two integer-like or two boolean-like operands | `bool` |
@@ -74,9 +75,11 @@ operators, but postfix calls bind tighter than unary operators:
 `!=` accept mixed literal/concrete operands within the same family, so
 `1 == x` and `true == b` are valid. Any other pair is `ERR-errBinaryMismatch`.
 
-`/` is integer division and is emitted as Nim `div`, not `/`. There is no
-remainder operator `%`. `and`/`or` are emitted as Nim `and`/`or`; both operands
-are nevertheless visited and type-checked by sema.
+`/` is integer division and is emitted as Nim `div`, not `/`. `%` is the
+integer remainder and is emitted as Nim `mod`. Both share the multiplicative
+precedence level and are left-associative, so `a % b * c` is `(a % b) * c`.
+`and`/`or` are emitted as Nim `and`/`or`; both operands are nevertheless
+visited and type-checked by sema.
 
 <a id="REF-OPERATORS-ASSIGN"></a>
 ## Assignment

@@ -116,13 +116,13 @@ orExpr         = andExpr { "or" andExpr } ;
 andExpr        = comparison { "and" comparison } ;
 comparison     = additive { ( ">" | "<" | ">=" | "<=" | "==" | "!=" ) additive } ;
 additive       = multiplicative { ( "+" | "-" ) multiplicative } ;
-multiplicative = unary { ( "*" | "/" ) unary } ;
+multiplicative = unary { ( "*" | "/" | "%" ) unary } ;
 ```
 
 Precedence is documented in
 [REF-PRECEDENCE](../reference/precedence.md#REF-PRECEDENCE).
 
-- `+`, `-`, `*`, `/` operate on `int`/number literals.
+- `+`, `-`, `*`, `/`, `%` operate on `int`/number literals.
 - `<`, `>`, `<=`, `>=` operate on `int`/number literals and produce `bool`.
 - `==` and `!=` operate on two integer-like operands or two boolean-like
   operands and produce `bool`.
@@ -130,7 +130,9 @@ Precedence is documented in
 - Pointer arithmetic is described in
   [pointers](pointers.md#SEM-PTR-ARITHMETIC).
 - `/` is integer division; the generated Nim operator is `div`.
-- There is no `%`, `&&`, `||`, bitwise operator, or exponentiation.
+- `%` is the integer remainder; the generated Nim operator is `mod`. It has the
+  same precedence as `*` and `/` and is left-associative.
+- There is no `&&`, `||`, bitwise operator, or exponentiation.
 
 `and` and `or` are emitted as Nim `and`/`or`, so generated code short-circuits.
 Kovy sema visits and type-checks both operands.

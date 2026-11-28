@@ -198,7 +198,7 @@ proc parseUnary(self: Parser, prevToken: Token): Expr =
 proc parseMulDiv(self: Parser, prevToken: Token): Expr =
   result = self.parseUnary(prevToken)
 
-  while self.peekToken().kind in {tkStar, tkSlash}:
+  while self.peekToken().kind in {tkStar, tkSlash, tkPercent}:
     let t = self.nextToken()
     result = t.newBinary(result, self.parseUnary(t))
 

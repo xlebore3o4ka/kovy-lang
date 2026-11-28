@@ -20,7 +20,7 @@ From lowest binding to highest binding:
 | 3 | `and` | left | `parseAnd` |
 | 4 | `>`, `<`, `>=`, `<=`, `==`, `!=` | left | `parseCmp` |
 | 5 | `+`, `-` | left | `parseAddSub` |
-| 6 | `*`, `/` | left | `parseMulDiv` |
+| 6 | `*`, `/`, `%` | left | `parseMulDiv` |
 | 7 | unary `+`, `-`, `not`, `#`, `addr` | prefix, right-nested | `parseUnary` |
 | 8 | postfix call `(...)` | left | `parsePostfix` |
 | 9 (highest) | primary, grouping `(...)` | n/a | `parsePrimary` |
@@ -35,7 +35,7 @@ assignment level.
   `(a < b) == c`, and `1 < 2 < 3` parses as `(1 < 2) < 3`, which then fails
   type checking because a `bool` is compared with an `int`.
 - `and` binds tighter than `or`. `a or b and c` parses as `a or (b and c)`.
-- `not`, unary `+`, unary `-`, `#`, and `addr` bind tighter than `*` and `/`.
+- `not`, unary `+`, unary `-`, `#`, and `addr` bind tighter than `*`, `/`, and `%`.
   `not a and b` parses as `(not a) and b`; `-a * b` parses as `(-a) * b`.
 - Prefix unary operators nest to the right: `--x` is `-(-x)` and
   `not not b` is `not (not b)`.

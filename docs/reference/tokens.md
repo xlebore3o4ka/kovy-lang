@@ -23,6 +23,7 @@ quotes through `Token.mean`.
 | `tkMinus` | `-` | `minus operator '-'` | operator |
 | `tkStar` | `*` | `star operator '*'` | operator |
 | `tkSlash` | `/` | `slash operator '/'` | operator |
+| `tkPercent` | `%` | `percent operator '%'` | operator |
 | `tkLParen` | `(` | `left-paren '('` | punctuation |
 | `tkRParen` | `)` | `right-paren ')'` | punctuation |
 | `tkLBracket` | `[` | `left-bracket '['` | punctuation |
@@ -66,10 +67,10 @@ quotes through `Token.mean`.
 The lexer registers these exact spellings in `operatorsTable`:
 
 ```text
-;  +  -  *  /  (  )  [  ]  ,  =  >  <  >=  <=  ==  !=  !  :  #
+;  +  -  *  /  %  (  )  [  ]  ,  =  >  <  >=  <=  ==  !=  !  :  #
 ```
 
-`>=`, `<=`, `==`, and `!=` are recognized greedily. There is no `%`, `&`, `|`,
+`>=`, `<=`, `==`, and `!=` are recognized greedily. There is no `&`, `|`,
 `^`, `~`, `@`, or string/character quoting token.
 
 <a id="REF-TOKENS-STRUCTURAL"></a>
@@ -88,7 +89,7 @@ The lexer registers these exact spellings in `operatorsTable`:
 | Family | Used by |
 |---|---|
 | `tkNumber`, `tkIdent`, `tkTrue`, `tkFalse` | primary expressions |
-| `tkPlus` … `tkSlash`, comparisons, `tkAnd`, `tkOr` | binary expressions |
+| `tkPlus` … `tkPercent`, comparisons, `tkAnd`, `tkOr` | binary expressions |
 | `tkPlus`, `tkMinus`, `tkNot`, `tkHash`, `tkAddr` | unary expressions |
 | `tkLParen`, `tkComma`, `tkRParen` | calls, grouping, parameters, function types |
 | `tkLBracket`, `tkRBracket`, `tkComma`, `tkOf` | array literals |

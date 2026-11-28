@@ -129,6 +129,7 @@ template parenIfBin(it, n: untyped): string =
 proc nimOp(k: Token): string =
   case k.kind:
   of tkSlash: "div"
+  of tkPercent: "mod"
   of tkNot:   "not "
   else: k.lexeme
 

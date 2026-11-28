@@ -137,7 +137,7 @@ orExpr      = andExpr { "or" andExpr } ;
 andExpr     = comparison { "and" comparison } ;
 comparison  = additive { ( ">" | "<" | ">=" | "<=" | "==" | "!=" ) additive } ;
 additive    = multiplicative { ( "+" | "-" ) multiplicative } ;
-multiplicative = unary { ( "*" | "/" ) unary } ;
+multiplicative = unary { ( "*" | "/" | "%" ) unary } ;
 unary       = ( "+" | "-" | "not" | "#" | "addr" ) unary | postfix ;
 postfix     = primary { "(" [ expression { "," expression } [ "," ] ] ")" } ;
 primary     = NUMBER
@@ -154,7 +154,8 @@ multiplication are left-associative. Unary operators bind tighter than binary
 operators. A postfix call binds tighter than a unary operator, so `#p()` means
 `#(p())`, not `(#p)()`. Use `(#p)()` to call through a function pointer.
 
-`/` is integer division and is emitted as Nim `div`. There is no `%` operator.
+`/` is integer division and is emitted as Nim `div`. `%` is the integer
+remainder and is emitted as Nim `mod`.
 
 ## Allocation and array literals
 

@@ -105,6 +105,7 @@ The lexer greedily forms a two-character operator when the pair is registered:
 | `tkMinus` | `-` | unary and binary |
 | `tkStar` | `*` | multiplication and pointer type suffix |
 | `tkSlash` | `/` | integer division; generated as Nim `div` |
+| `tkPercent` | `%` | integer remainder; generated as Nim `mod` |
 | `tkLParen` | `(` | call, grouping, function type |
 | `tkRParen` | `)` | closing |
 | `tkLBracket` | `[` | array literal |

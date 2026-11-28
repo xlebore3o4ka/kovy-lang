@@ -12,7 +12,7 @@ the language grows.
 |---|---|---|
 | structural | `tkInvalid`, `tkEOF`, `tkEOS`, `tkIndent`, `tkDedent` | [tokens](../reference/tokens.md#REF-TOKENS), [indentation](../language/indentation.md#KOVY-INDENTATION) |
 | literals and names | `tkNumber`, `tkIdent` | [lexical](../language/lexical.md#SYN-LEX-IDENTIFIER), [lexical](../language/lexical.md#SYN-LEX-NUMBER) |
-| arithmetic | `tkPlus`, `tkMinus`, `tkStar`, `tkSlash` | [operators](../reference/operators.md#REF-OPERATORS), [expressions](../language/expressions.md#SYN-EXPR-BINARY) |
+| arithmetic | `tkPlus`, `tkMinus`, `tkStar`, `tkSlash`, `tkPercent` | [operators](../reference/operators.md#REF-OPERATORS), [expressions](../language/expressions.md#SYN-EXPR-BINARY) |
 | grouping and calls | `tkLParen`, `tkRParen`, `tkLBracket`, `tkRBracket`, `tkComma` | [grammar](../language/grammar.md#KOVY-GRAMMAR) |
 | assignment and punctuation | `tkEquals`, `tkColon`, `tkHash`, `tkBang` | [operators](../reference/operators.md#REF-OPERATORS) |
 | comparison | `tkGt`, `tkLt`, `tkGe`, `tkLe`, `tkEq`, `tkNe` | [precedence](../reference/precedence.md#REF-PRECEDENCE) |
