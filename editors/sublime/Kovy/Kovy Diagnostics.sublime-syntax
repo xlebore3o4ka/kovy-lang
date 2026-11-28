@@ -6,9 +6,16 @@ scope: text.kovy-diagnostics
 
 contexts:
   main:
-    - match: '^.*\(\d+,\d+\) \[[^\]]+\](?: \w+)?$'
+    # Full layout: path(column,line) [kind] phase
+    - match: '^.*\(\d+,\d+\) \[[^\]]+\](?: [\w-]+)?$'
       scope: markup.heading.kovy-diagnostics
-    - match: '^(\s*V\s+)([\^~]+)$'
+    # Narrow layout: folder/name(column,line) followed by [kind] phase
+    - match: '^[^ |].*\(\d+,\d+\)$'
+      scope: markup.heading.kovy-diagnostics
+    - match: '^\[[^\]]+\](?: [\w-]+)?$'
+      scope: markup.heading.kovy-diagnostics
+    # Caret marker: "V" in the full layout, "|" in the narrow one
+    - match: '^(  [V|]\s+)([\^~]+)$'
       captures:
         1: markup.quote.kovy-diagnostics
         2: invalid.illegal.kovy-diagnostics

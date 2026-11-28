@@ -129,6 +129,22 @@ and can be closed like any other tab.  In `"manual"` mode it stays open and
 keeps updating as the caret moves; `"auto"` opens it when the caret enters a
 diagnostic and keeps it open.
 
+When the details tab is narrower than 80 columns, the header switches to a
+shorter two-line form with the immediate folder and file name:
+
+```text
+kovy-test/game.kovy(13,2)
+[errUnknownSymbol] sema
+  |
+  | int value = conter
+  |             ~~~~~~
+Unknown symbol: 'conter'
+  Perhaps you meant 'counter'?
+```
+
+The width is measured again when the tab is focused and while it is visible, so
+the layout follows a split resize without reopening the tab.
+
 ### Smart Enter
 
 `Enter` after a block-opening `:` inserts a newline and adds exactly one

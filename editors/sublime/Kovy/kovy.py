@@ -4,7 +4,8 @@ Diagnostics, hover text, and diagnostic navigation come from the LSP package
 and the Kovy language server in ``editors/lsp/kovy_lsp.py``.  This module also
 adds the small editor conveniences that are not part of LSP:
 
-* a separate scratch view with the details of the diagnostic under the caret;
+* a separate scratch view with the details of the diagnostic under the caret,
+  which uses a shorter layout when the tab is narrower than 80 columns;
 * smart Enter, which adds one indentation level after a block-opening ``:``;
 * a guard for the comment shortcuts, because Kovy has no comments.
 
@@ -32,6 +33,13 @@ _DIAGNOSTICS = {}
 # window id -> details view id / source view id
 _DETAIL_VIEWS = {}
 _DETAIL_SOURCES = {}
+_DETAIL_NARROW = {}
+
+# The details view is re-rendered when its width crosses the narrow threshold.
+_WIDTH_TIMER_ACTIVE = False
+_WIDTH_TIMER_MS = 750
+_NARROW_COLUMNS = 80
+_PLUGIN_ACTIVE = True
 
 _LSP_PLUGIN_CLASS = None
 _LSP_IMPORT_ATTEMPTS = 0
@@ -113,7 +121,7 @@ def _diagnostic_under_point(view, point):
     return selected
 
 
-def _format_diagnostic(view, diagnostic):
+def _format_diagnostic(view, diagnostic, narrow=False):
     data = _diagnostic_data(diagnostic)
     path = view.file_name() or "buffer.kovy"
     line = _clamped_int(data.get("line"), 0)
@@ -132,12 +140,19 @@ def _format_diagnostic(view, diagnostic):
 
     marker = "^" if length < 2 else "~"
     marker = marker * max(1, length)
-    header = "%s(%d,%d) [%s]" % (path, column, line, kind)
-    if phase:
-        header += " " + phase
-
-    lines = [header, "  |", "  | " + source_line]
-    lines.append("  V " + " " * max(0, column - 1) + marker)
+    if narrow:
+        header = "%s(%d,%d)" % (_short_path(view), column, line)
+        context = "[%s]" % kind
+        if phase:
+            context += " " + phase
+        lines = [header, context, "  |", "  | " + source_line]
+        lines.append("  | " + " " * max(0, column - 1) + marker)
+    else:
+        header = "%s(%d,%d) [%s]" % (path, column, line, kind)
+        if phase:
+            header += " " + phase
+        lines = [header, "  |", "  | " + source_line]
+        lines.append("  V " + " " * max(0, column - 1) + marker)
     lines.append(message)
     if addinfo:
         for addline in addinfo.splitlines():
@@ -145,7 +160,18 @@ def _format_diagnostic(view, diagnostic):
     return "\n".join(lines)
 
 
-def _format_diagnostics(view, diagnostics):
+def _short_path(view):
+    name = view.file_name()
+    if not name:
+        return "buffer.kovy"
+    base = os.path.basename(name)
+    parent = os.path.basename(os.path.dirname(name))
+    if parent:
+        return parent + "/" + base
+    return base
+
+
+def _format_diagnostics(view, diagnostics, narrow=False):
     if not diagnostics:
         return (
             "No Kovy diagnostic under the caret.\n"
@@ -153,7 +179,9 @@ def _format_diagnostics(view, diagnostics):
             "Move the caret over an error to see its details.\n"
             "F4 / Shift+F4 jump to the next / previous diagnostic.\n"
         )
-    return "\n\n".join(_format_diagnostic(view, d) for d in diagnostics)
+    return "\n\n".join(
+        _format_diagnostic(view, d, narrow) for d in diagnostics
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -168,6 +196,7 @@ def _detail_view(window):
     if not view.is_valid() or view.window() != window:
         _DETAIL_VIEWS.pop(window.id(), None)
         _DETAIL_SOURCES.pop(window.id(), None)
+        _DETAIL_NARROW.pop(window.id(), None)
         return None
     return view
 
@@ -179,6 +208,25 @@ def _detail_title(source_view):
     else:
         name = source_view.name() or "buffer.kovy"
     return "Kovy Diagnostics: " + name
+
+
+def _detail_columns(view):
+    """Return the visible width of ``view`` in character cells, or 0."""
+    if view is None or not view.is_valid():
+        return 0
+    try:
+        width, _ = view.viewport_extent()
+        em = view.em_width()
+    except Exception:
+        return 0
+    if not width or not em or em <= 0:
+        return 0
+    return int(width / em)
+
+
+def _is_narrow(view):
+    columns = _detail_columns(view)
+    return 0 < columns < _NARROW_COLUMNS
 
 
 def _create_details(window, source_view):
@@ -217,12 +265,32 @@ def _write_details(detail, text):
     detail.set_read_only(True)
 
 
+def _render_details(window, source_view, detail, narrow=None):
+    """Refresh ``detail`` from the diagnostic under the source caret.
+
+    ``narrow`` is passed explicitly when the width has just been measured, so
+    the layout decision and the rendered text cannot disagree.
+    """
+    selection = source_view.sel()
+    point = selection[0].b if selection else 0
+    diagnostics = _diagnostic_under_point(source_view, point)
+    if narrow is None:
+        narrow = _is_narrow(detail)
+    text = _format_diagnostics(source_view, diagnostics, narrow)
+    _DETAIL_SOURCES[window.id()] = source_view.id()
+    _DETAIL_NARROW[window.id()] = bool(narrow)
+    detail.set_name(_detail_title(source_view))
+    _write_details(detail, text)
+    return narrow
+
+
 def _close_details(window, source_view=None):
     detail = _detail_view(window)
     if detail is not None:
         detail.close()
     _DETAIL_VIEWS.pop(window.id(), None)
     _DETAIL_SOURCES.pop(window.id(), None)
+    _DETAIL_NARROW.pop(window.id(), None)
     if (
         source_view is not None
         and source_view.is_valid()
@@ -242,33 +310,85 @@ def _update_details_for_view(view, force_show=False):
     if not force_show and mode == "off":
         return
 
-    selection = view.sel()
-    point = selection[0].b if selection else 0
-    diagnostics = _diagnostic_under_point(view, point)
-    text = _format_diagnostics(view, diagnostics)
-
     detail = _detail_view(window)
     previous = window.active_view()
     created = False
     if detail is None:
+        selection = view.sel()
+        point = selection[0].b if selection else 0
+        diagnostics = _diagnostic_under_point(view, point)
         if force_show or (mode == "auto" and diagnostics):
             detail = _create_details(window, view)
             created = True
+            _start_width_watch()
         else:
             return
 
-    _DETAIL_SOURCES[window.id()] = view.id()
-    detail.set_name(_detail_title(view))
-    _write_details(detail, text)
+    _render_details(window, view, detail)
 
     if force_show:
         window.focus_view(detail)
+        # The viewport size is reliable only after the tab has been laid out.
+        _render_details(window, view, detail)
     elif created:
         # A new tab steals focus.  Return to wherever the user was before.
         if previous is not None and previous.is_valid():
             window.focus_view(previous)
         else:
             window.focus_view(view)
+
+
+def _start_width_watch():
+    global _WIDTH_TIMER_ACTIVE
+    if _WIDTH_TIMER_ACTIVE or not _PLUGIN_ACTIVE:
+        return
+    _WIDTH_TIMER_ACTIVE = True
+    sublime.set_timeout(_watch_widths, _WIDTH_TIMER_MS)
+
+
+def _watch_widths():
+    """Re-render details tabs when their width crosses the narrow threshold."""
+    global _WIDTH_TIMER_ACTIVE
+    _WIDTH_TIMER_ACTIVE = False
+    if not _PLUGIN_ACTIVE:
+        return
+
+    alive = False
+    seen = set()
+    for window in sublime.windows():
+        window_id = window.id()
+        if window_id not in _DETAIL_VIEWS:
+            continue
+        seen.add(window_id)
+        detail = _detail_view(window)
+        if detail is None:
+            _DETAIL_NARROW.pop(window_id, None)
+            continue
+        alive = True
+        narrow = _is_narrow(detail)
+        if _DETAIL_NARROW.get(window_id) == narrow:
+            continue
+        source_id = _DETAIL_SOURCES.get(window_id)
+        source = sublime.View(source_id) if source_id is not None else None
+        if (
+            source is not None
+            and source.is_valid()
+            and source.window() == window
+        ):
+            _render_details(window, source, detail, narrow)
+        else:
+            # Keep the view usable even if its source view is gone.
+            _DETAIL_NARROW[window_id] = narrow
+
+    # Forget tabs whose window has been closed without an on_close event.
+    for window_id in list(_DETAIL_VIEWS):
+        if window_id not in seen:
+            _DETAIL_VIEWS.pop(window_id, None)
+            _DETAIL_SOURCES.pop(window_id, None)
+            _DETAIL_NARROW.pop(window_id, None)
+
+    if alive:
+        _start_width_watch()
 
 
 def _store_diagnostics(view, session_buffer):
@@ -461,8 +581,23 @@ def _try_register_lsp():
 class KovyEventListener(sublime_plugin.EventListener):
 
     def on_activated_async(self, view):
+        window = view.window()
+        if window is None:
+            return
         if _is_kovy(view):
             sublime.set_timeout(lambda: _update_details_for_view(view), 0)
+        elif view.settings().get("kovy_diagnostics_view"):
+            # Re-measure the tab when the user switches to it.
+            source_id = _DETAIL_SOURCES.get(window.id())
+            source = sublime.View(source_id) if source_id is not None else None
+            if (
+                source is not None
+                and source.is_valid()
+                and source.window() == window
+            ):
+                sublime.set_timeout(
+                    lambda: _render_details(window, source, view), 0
+                )
 
     def on_selection_modified_async(self, view):
         if _is_kovy(view) and view.id() in _DIAGNOSTICS:
@@ -474,6 +609,7 @@ class KovyEventListener(sublime_plugin.EventListener):
             if detail_id == view.id():
                 _DETAIL_VIEWS.pop(window_id, None)
                 _DETAIL_SOURCES.pop(window_id, None)
+                _DETAIL_NARROW.pop(window_id, None)
 
 
 def _cleanup_stale_details():
@@ -491,7 +627,9 @@ def plugin_loaded():
 
 
 def plugin_unloaded():
-    global _LSP_PLUGIN_CLASS
+    global _LSP_PLUGIN_CLASS, _PLUGIN_ACTIVE, _WIDTH_TIMER_ACTIVE
+    _PLUGIN_ACTIVE = False
+    _WIDTH_TIMER_ACTIVE = False
     if _LSP_PLUGIN_CLASS is not None:
         try:
             _LSP_PLUGIN_CLASS.unregister()
@@ -501,3 +639,4 @@ def plugin_unloaded():
     _DIAGNOSTICS.clear()
     _DETAIL_VIEWS.clear()
     _DETAIL_SOURCES.clear()
+    _DETAIL_NARROW.clear()
