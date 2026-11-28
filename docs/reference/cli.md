@@ -13,13 +13,15 @@ working name `kovylang`; `kovy` is the command users invoke.
 kovy check [options] [file|-]
 kovy emit [options] <file|-> [-o <out.nim>]
 kovy build [options] <file|-> [-o <binary>]
+kovy run [options] <file|-> [-o <binary>]
 kovy help
 kovy version
 ```
 
 `check` runs the Kovy front-end and prints diagnostics. `emit` runs the same
 pipeline and writes generated Nim plus the runtime module. `build` does the same
-and then invokes the Nim compiler to produce a native binary.
+and then invokes the Nim compiler to produce a native binary. `run` compiles and
+immediately executes that binary.
 
 ## Version
 
@@ -71,7 +73,7 @@ source checkout. If no file is found, `check` exits with code 2 and suggests
 | `--name <name>` | Diagnostic name override |
 | `--no-nimgen` | Stop after semantic analysis (`check` only) |
 | `--json` | Print diagnostics as JSON on stdout (`check` only) |
-| `-o, --output <path>` | Emit/build output; `-` writes Nim to stdout (`emit` only) |
+| `-o, --output <path>` | Emit/build/run output; `-` writes Nim to stdout (`emit` only) |
 
 `check` runs lexer, parser, sema, and `nimgen` by default. The `nimgen` pass is
 what reports `ERR-errNonConcreteType`. Use `--no-nimgen` to stop after sema.
@@ -89,9 +91,11 @@ what reports `ERR-errNonConcreteType`. Use `--no-nimgen` to stop after sema.
 | `--nim <path>` | Nim compiler to run (default: `nim`) |
 | `--nimcache <path>` | Nim cache directory |
 | `--keep-nim` | Keep the generated Nim and Nim cache |
+| `--clean` | Remove the compiled binary after `run` (`run` only) |
 
-`--release` and `--debug` are mutually exclusive. Build options are rejected
-for `check` and `emit`.
+`--release` and `--debug` are mutually exclusive. Build options are accepted by
+`build` and `run` and rejected for `check` and `emit`; `--clean` is only valid
+for `run` and conflicts with `--keep-nim`.
 
 ## Emit
 
@@ -166,6 +170,30 @@ on the parent streams.
 Raw `--os`, `--cpu`, and `--cc` are applied after the alias and override it,
 so a preset can be adjusted without changing the command shape.
 
+## Run
+
+```bash
+kovy run main.kovy                 # compiles ./main and runs it
+kovy run main.kovy -o bin/app
+kovy run main.kovy --release
+kovy run main.kovy --clean         # remove the binary after it exits
+```
+
+`run` uses the same compilation path as `build`, then starts the produced
+binary with stdin, stdout, and stderr inherited from `kovy`. Its exit code is
+the program's exit code, so a failing program can return any non-zero value.
+
+The binary is kept by default, exactly as with `build`. `--clean` removes it
+after the program exits, including when the program exits with a non-zero code.
+The temporary generated Nim and Nim cache are already removed by the build
+step, so `--clean` only removes the final binary; `--keep-nim` and `--clean`
+are mutually exclusive.
+
+`run` accepts the same build options and target aliases as `build`. `-o -` is
+rejected because a binary cannot be streamed. If the source has diagnostics,
+`run` returns `1` without compiling or executing anything. If compilation
+fails, it returns `2`.
+
 ## Output
 
 Human diagnostics are written to stderr. A clean check prints nothing and
@@ -220,9 +248,12 @@ even with `--json`.
 
 | Code | Meaning |
 |---|---|
-| `0` | no diagnostics and, for `build`, a successful Nim build |
+| `0` | no diagnostics and a successful Nim build; also a program run by `run` that exited with `0` |
 | `1` | source diagnostics were reported |
-| `2` | usage, input, locale, toolchain, or output error |
+| `2` | usage, input, locale, toolchain, output, or execution-start error |
+
+`run` propagates the exit code of the program it starts, so a program can return
+any code. Diagnostics are printed to stderr, separately from that exit code.
 
 Usage errors print a short message and:
 
@@ -241,6 +272,7 @@ Try 'kovy --help' for usage.
 - `src/cli/emit.nim`: output paths and writing the generated Nim.
 - `src/cli/embedded.nim`: compile-time embedded `syskovy.nim`.
 - `src/cli/build.nim`: temporary files, Nim invocation, and cleanup.
+- `src/cli/run.nim`: executing the built binary and optional `--clean` removal.
 - `src/cli/targets.nim`: target aliases and raw overrides.
 - `src/cli/version.nim`: compile-time package version.
 - `src/cli/main.nim`: dispatch, diagnostics, exit codes.
@@ -250,8 +282,8 @@ The user-facing executable is built as `bin/kovy`.
 ## Tests
 
 - `tests/tCli.nim`: argument parsing, locale lookup, input reading, the
-  front-end wrapper, JSON reports, emit output, build targets, and a build
-  integration test.
+  front-end wrapper, JSON reports, emit output, build targets, run arguments,
+  binary cleanup, and build/run integration tests.
 
 ## Related
 

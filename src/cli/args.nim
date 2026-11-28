@@ -2,7 +2,7 @@ import std/parseopt
 
 type
   CommandKind* = enum
-    cmdNone, cmdCheck, cmdEmit, cmdBuild, cmdHelp, cmdVersion
+    cmdNone, cmdCheck, cmdEmit, cmdBuild, cmdRun, cmdHelp, cmdVersion
 
   CliOptions* = object
     command*: CommandKind
@@ -27,6 +27,7 @@ type
     nim*: string
     nimcache*: string
     keepNim*: bool
+    clean*: bool
 
   ParseResult* = object
     ok*: bool
@@ -68,13 +69,14 @@ proc parseArgs*(args: seq[string]): ParseResult =
   var localePathSet = false
   var outputSet = false
   var buildOptionSet = false
+  var cleanSet = false
 
   # `longNoVal` enables `--flag value` in addition to `--flag=value`. Options
   # that do not take a value must be listed here.
   var parser = initOptParser(normalizeShortOptions(args),
     shortNoVal = {'h', 'v'},
     longNoVal = @["help", "version", "no-nimgen", "json",
-      "release", "debug", "keep-nim"])
+      "release", "debug", "keep-nim", "clean"])
 
   while true:
     parser.next()
@@ -198,6 +200,12 @@ proc parseArgs*(args: seq[string]): ParseResult =
           return
         result.options.keepNim = true
         buildOptionSet = true
+      of "clean":
+        if value.len > 0:
+          result.fail("option '--clean' does not take a value")
+          return
+        result.options.clean = true
+        cleanSet = true
       of "":
         # `--` terminates option parsing.
         for argument in parser.remainingArgs:
@@ -230,6 +238,8 @@ proc parseArgs*(args: seq[string]): ParseResult =
       result.options.command = cmdEmit
     of "build":
       result.options.command = cmdBuild
+    of "run":
+      result.options.command = cmdRun
     of "help":
       result.options.command = cmdHelp
     of "version":
@@ -249,18 +259,24 @@ proc parseArgs*(args: seq[string]): ParseResult =
   case result.options.command
   of cmdCheck:
     if outputSet:
-      result.fail("option '-o/--output' is only valid for 'emit' and 'build'")
+      result.fail("option '-o/--output' is only valid for 'emit', 'build', and 'run'")
     elif buildOptionSet:
-      result.fail("build options are only valid for 'build'")
+      result.fail("build options are only valid for 'build' and 'run'")
+    elif cleanSet:
+      result.fail("option '--clean' is only valid for 'run'")
   of cmdEmit:
     if buildOptionSet:
-      result.fail("build options are only valid for 'build'")
+      result.fail("build options are only valid for 'build' and 'run'")
+    elif cleanSet:
+      result.fail("option '--clean' is only valid for 'run'")
     elif result.options.json:
       result.fail("option '--json' is only valid for 'check'")
     elif result.options.noNimgen:
       result.fail("option '--no-nimgen' is only valid for 'check'")
   of cmdBuild:
-    if result.options.json:
+    if cleanSet:
+      result.fail("option '--clean' is only valid for 'run'")
+    elif result.options.json:
       result.fail("option '--json' is only valid for 'check'")
     elif result.options.noNimgen:
       result.fail("option '--no-nimgen' is only valid for 'check'")
@@ -268,5 +284,16 @@ proc parseArgs*(args: seq[string]): ParseResult =
       result.fail("options '--release' and '--debug' cannot be used together")
     elif outputSet and result.options.output == "-":
       result.fail("option '-o -' is not valid for 'build'")
+  of cmdRun:
+    if result.options.json:
+      result.fail("option '--json' is only valid for 'check'")
+    elif result.options.noNimgen:
+      result.fail("option '--no-nimgen' is only valid for 'check'")
+    elif result.options.release and result.options.debug:
+      result.fail("options '--release' and '--debug' cannot be used together")
+    elif result.options.clean and result.options.keepNim:
+      result.fail("options '--clean' and '--keep-nim' cannot be used together")
+    elif outputSet and result.options.output == "-":
+      result.fail("option '-o -' is not valid for 'run'")
   else:
     discard

@@ -71,6 +71,8 @@ jobs:
           ./bin/kovy build "$RUNNER_TEMP/ok.kovy" -o "$RUNNER_TEMP/emit/ok-bin"
           test -x "$RUNNER_TEMP/emit/ok-bin"
           "$RUNNER_TEMP/emit/ok-bin"
+          ./bin/kovy run "$RUNNER_TEMP/ok.kovy" -o "$RUNNER_TEMP/emit/ok-run" --clean
+          test ! -e "$RUNNER_TEMP/emit/ok-run"
 
   docs:
     name: Documentation check

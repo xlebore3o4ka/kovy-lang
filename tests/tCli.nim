@@ -1,6 +1,6 @@
 import std/[json, os, osproc, strutils, unittest]
 import errors
-import cli/[args, build, emit, frontend, input, locale, report, targets]
+import cli/[args, build, emit, frontend, input, locale, report, run, targets]
 
 const localePath =
   currentSourcePath().parentDir() / ".." / "src" / "error_locales" / "en.json"
@@ -472,3 +472,100 @@ suite "cli build integration":
     check "cannot run Nim compiler" in message
     check "install Nim or pass --nim" in message
     check "Additional info" notin message
+
+suite "cli run arguments":
+  test "run with defaults":
+    let parsed = parseArgs(@["run", "main.kovy"])
+    check parsed.ok
+    check parsed.options.command == cmdRun
+    check parsed.options.input == "main.kovy"
+    check parsed.options.target == "host"
+    check parsed.options.nim == "nim"
+    check not parsed.options.clean
+
+  test "run accepts build flags and clean":
+    let parsed = parseArgs(@[
+      "run", "main.kovy", "-o", "prog", "--release", "--clean",
+      "--target", "linux-amd64"
+    ])
+    check parsed.ok
+    check parsed.options.command == cmdRun
+    check parsed.options.output == "prog"
+    check parsed.options.release
+    check parsed.options.clean
+    check parsed.options.target == "linux-amd64"
+
+  test "clean is only valid for run":
+    for command in ["check", "emit", "build"]:
+      let parsed = parseArgs(@[command, "main.kovy", "--clean"])
+      check not parsed.ok
+      check "only valid for 'run'" in parsed.error
+
+  test "clean and keep-nim are mutually exclusive":
+    let parsed = parseArgs(@["run", "main.kovy", "--clean", "--keep-nim"])
+    check not parsed.ok
+    check "cannot be used together" in parsed.error
+
+  test "run rejects stdout output":
+    let parsed = parseArgs(@["run", "main.kovy", "-o", "-"])
+    check not parsed.ok
+    check "'-o -' is not valid for 'run'" in parsed.error
+
+  test "json and no-nimgen are only valid for check":
+    let withJson = parseArgs(@["run", "main.kovy", "--json"])
+    check not withJson.ok
+    check "only valid for 'check'" in withJson.error
+
+    let withNoNimgen = parseArgs(@["run", "main.kovy", "--no-nimgen"])
+    check not withNoNimgen.ok
+    check "only valid for 'check'" in withNoNimgen.error
+
+suite "cli run":
+  test "finds a Windows-style .exe output":
+    let dir = getTempDir() / "kovy-run-exe"
+    if dirExists(dir):
+      removeDir(dir)
+    createDir(dir)
+    defer: removeDir(dir)
+
+    let exe = dir / "prog.exe"
+    writeFile(exe, "")
+    check builtBinaryPath(dir / "prog") == exe
+
+  test "runs a compiled program and optionally cleans it":
+    let dir = getTempDir() / "kovy-run-cli"
+    if dirExists(dir):
+      removeDir(dir)
+    createDir(dir)
+    defer: removeDir(dir)
+
+    let analysis = analyze("int x = 1\n", "main.kovy", localePath,
+      syskovyPath = "./syskovy")
+    check analysis.errors.len == 0
+
+    let output = dir / "ok"
+    discard buildBinary(analysis, output, resolveTarget("host", "", "", ""),
+      false, false, "nim", "", false)
+    let binary = builtBinaryPath(output)
+    check fileExists(binary)
+
+    check runBuiltBinary(output, clean = false) == 0
+    check fileExists(binary)
+
+    check runBuiltBinary(output, clean = true) == 0
+    check not fileExists(binary)
+
+  when defined(posix):
+    test "returns the program exit code and cleans up":
+      let dir = getTempDir() / "kovy-run-exit"
+      if dirExists(dir):
+        removeDir(dir)
+      createDir(dir)
+      defer: removeDir(dir)
+
+      let script = dir / "exit7"
+      writeFile(script, "#!/bin/sh\nexit 7\n")
+      setFilePermissions(script, {fpUserRead, fpUserWrite, fpUserExec})
+
+      check runBuiltBinary(script, clean = true) == 7
+      check not fileExists(script)

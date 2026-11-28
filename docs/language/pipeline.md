@@ -24,7 +24,8 @@ errors.
 
 The generated Nim imports `src/syskovy.nim` and must still be compiled by Nim.
 The Kovy front-end does not invoke the Nim compiler, link the program, or run
-it; `kovy build` is a separate wrapper that runs Nim on the generated source.
+it; `kovy build` and `kovy run` are separate wrappers that run Nim on the
+generated source.
 
 <a id="SEM-PIPELINE-ERRORS"></a>
 ### Error accumulation and short-circuiting
@@ -86,18 +87,20 @@ numeric file id.
 
 <a id="SEM-PIPELINE-CLI"></a>
 The user-facing executable is `bin/kovy`, built from `src/kovy.nim`. The current
-command line provides `check`, `emit`, and `build`:
+command line provides `check`, `emit`, `build`, and `run`:
 
-- all three accept a source file, `-`, or piped stdin;
-- all three load a locale from `error_locales` or from `--locale-path`;
-- all three run lexer, parser, sema, and `finalize`;
-- all three run `nimgen` when no earlier error exists; `check --no-nimgen` stops
+- all four accept a source file, `-`, or piped stdin;
+- all four load a locale from `error_locales` or from `--locale-path`;
+- all four run lexer, parser, sema, and `finalize`;
+- all four run `nimgen` when no earlier error exists; `check --no-nimgen` stops
   after sema;
 - `check` prints formatted diagnostics to stderr;
 - `emit` writes generated Nim and `syskovy.nim`, or prints the Nim to stdout
   with `-o -`;
 - `build` writes the generated files to a temporary directory and runs
-  `nim c` on them, optionally keeping the files with `--keep-nim`.
+  `nim c` on them, optionally keeping the files with `--keep-nim`;
+- `run` does the same compilation and then executes the binary, propagating its
+  exit code; `--clean` removes the binary after it exits.
 
 The command line is documented in
 [REF-CLI](../reference/cli.md#REF-CLI). The current source pipeline does not use
@@ -145,7 +148,7 @@ all current `ErrorKind`s have keys.
   generation can still reject: `void*`.
 - `kovy check` stops at diagnostics; `kovy emit` writes generated Nim but does
   not compile it; `kovy build` writes it to a temporary directory and invokes
-  Nim.
+  Nim; `kovy run` also starts the resulting binary.
 - The old LLVM code generator is not wired into the pipeline.
 - The parser and sema accept some programs that generated Nim rejects. Docs
   distinguish Kovy diagnostics from later Nim diagnostics.

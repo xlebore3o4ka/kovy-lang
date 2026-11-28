@@ -71,8 +71,9 @@ See [pointers](pointers.md#KOVY-POINTERS) for the current memory rules.
 
 The reusable pipeline is documented in [pipeline](pipeline.md#KOVY-PIPELINE).
 The user-facing `kovy` executable provides `check`, which reports diagnostics;
-`emit`, which writes generated Nim plus the `syskovy.nim` runtime; and `build`,
-which additionally runs the Nim compiler on the generated source. See
+`emit`, which writes generated Nim plus the `syskovy.nim` runtime; `build`,
+which additionally runs the Nim compiler on the generated source; and `run`,
+which compiles and executes the result. See
 [REF-CLI](../reference/cli.md#REF-CLI).
 
 ## Reading this reference

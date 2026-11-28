@@ -101,7 +101,8 @@ not stop compilation immediately. See
 
 The pipeline produces generated Nim source. `kovy check` reports diagnostics;
 `kovy emit` writes the generated `.nim` file and the `syskovy.nim` runtime;
-`kovy build` also invokes Nim to link a native binary. See the
+`kovy build` also invokes Nim to link a native binary, and `kovy run` executes
+it immediately. See the
 [CLI reference](../reference/cli.md#REF-CLI) and the
 [compilation pipeline](../language/pipeline.md#SEM-PIPELINE-STAGES).
 
