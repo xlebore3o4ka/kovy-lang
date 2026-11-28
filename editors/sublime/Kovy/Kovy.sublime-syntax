@@ -7,7 +7,9 @@
 # detection, and "what construct is at the caret" queries.  It deliberately
 # does not fake Kovy's indentation parser: block bodies are indentation-driven
 # and belong to the parser/LSP, while this grammar identifies declarations,
-# signatures, call sites, control headers, arrays, and grouping.
+# signatures, call sites, control headers, arrays, and grouping.  Parenthesized
+# and bracketed groups accept free layout, so their contexts consume newlines
+# instead of ending the group at the line break.
 #
 # Scope contract:
 #   entity.name.function.kovy          function declaration name
@@ -152,7 +154,8 @@ contexts:
     - match: '({{ident}})'
       captures:
         1: variable.parameter.kovy
-    - match: '(?=\n)'
+    # Groups accept free layout, so allow newlines between parameters.
+    - match: '\n'
     - match: '[^\s]'
       scope: invalid.illegal.unexpected-character.kovy
 
@@ -197,7 +200,8 @@ contexts:
     - match: '\b(mut)\b'
       scope: storage.modifier.mutable.kovy
     - include: type
-    - match: '(?=\n)'
+    # Groups accept free layout, so allow newlines between type arguments.
+    - match: '\n'
     - match: '[^\s]'
       scope: invalid.illegal.unexpected-character.kovy
 
@@ -303,6 +307,8 @@ contexts:
       set: postfix
     - match: ','
       scope: punctuation.separator.arguments.kovy
+    # Groups accept free layout, so a newline must not end the argument list.
+    - match: '\n'
     - include: expression
 
   # After a call, grouping, or array literal, `(` is a postfix call.  Chained
@@ -325,6 +331,8 @@ contexts:
       set: postfix
     - match: ','
       scope: punctuation.separator.grouping.kovy
+    # Groups accept free layout, so a newline must not end the group.
+    - match: '\n'
     - include: expression
 
   array:
@@ -339,6 +347,8 @@ contexts:
       set: postfix
     - match: ','
       scope: punctuation.separator.array.kovy
+    # Groups accept free layout, so a newline must not end the array.
+    - match: '\n'
     - include: expression
 
   operators:
