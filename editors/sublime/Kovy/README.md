@@ -1,11 +1,10 @@
 # Kovy for Sublime Text
 
 This package provides Kovy syntax highlighting, the docs-matching color
-schemes, smart indentation, and a dynamic diagnostic panel. Diagnostics are
-delivered by the [LSP package](https://lsp.sublimetext.io/) through the Kovy
-language server in `editors/lsp/kovy_lsp.py`, so error squiggles, gutter
-marks, hover text, and diagnostic navigation all use the same language-server
-session.
+schemes, smart indentation, and a separate diagnostic details tab. Diagnostics
+are delivered by the [LSP package](https://lsp.sublimetext.io/) through the Kovy
+language server in `editors/lsp/kovy_lsp.py`, so error squiggles, gutter marks,
+hover text, and diagnostic navigation all use the same language-server session.
 
 ## Install
 
@@ -105,12 +104,12 @@ For a source checkout, the fourth rule finds `./bin/kovy` automatically.  Set
 
 | Command Palette entry | Key | Action |
 |---|---|---|
-| `Kovy: Show Diagnostic Details` | `Ctrl+Alt+K` (`Cmd+Alt+K`) | Toggle the details panel |
+| `Kovy: Show Diagnostic Details` | `Ctrl+Alt+K` (`Cmd+Alt+K`) | Open/focus the details tab; press again inside the tab to close it |
 | `Kovy: Next Diagnostic` | `F4` | Jump to the next error |
 | `Kovy: Previous Diagnostic` | `Shift+F4` | Jump to the previous error |
 | `Kovy: Restart Language Server` | | Restart the Kovy server |
 
-The details panel shows the diagnostic under the caret using the compiler's
+The details tab shows the diagnostic under the caret using the compiler's
 own layout:
 
 ```text
@@ -124,9 +123,11 @@ Unknown symbol: 'conter'
 
 It includes the kind, phase, file, column, line, source line, message, and
 `addinfo`.  The `(column,line)` location and the `|` / `V` layout match the
-`kovy check` output.  The panel is a normal read-only output panel, so it can be
-selected and copied with the mouse.  In `"manual"` mode it stays open and keeps
-updating as the caret moves; `"auto"` also opens and closes it automatically.
+`kovy check` output.  The tab is a normal read-only scratch view, created the
+same way as a Terminus view: it has its own tab, can be moved to another group,
+and can be closed like any other tab.  In `"manual"` mode it stays open and
+keeps updating as the caret moves; `"auto"` opens it when the caret enters a
+diagnostic and keeps it open.
 
 ### Smart Enter
 
@@ -153,7 +154,7 @@ default dark color scheme.
 | `kovy_python` | `""` | Python interpreter for the language server; empty auto-detects `python3` or `python` |
 | `kovy_lsp_server` | `""` | Path to `kovy_lsp.py`; empty uses `editors/lsp/kovy_lsp.py` in this checkout |
 | `kovy_executable` | `""` | Compiler path; empty lets the server auto-detect `bin/kovy` |
-| `kovy_details_panel` | `"manual"` | `"manual"` (keybinding only), `"auto"` (show when the caret enters an error and hide when it leaves), or `"off"` |
+| `kovy_details_mode` | `"manual"` | `"manual"` (open with the shortcut), `"auto"` (open when the caret enters a diagnostic and keep the tab open), or `"off"` |
 | `kovy_smart_enter` | `true` | Add one indentation level after a block-opening `:` |
 
 ### Language-server settings
@@ -179,7 +180,7 @@ Example:
 ```json
 {
   "kovy_executable": "/home/me/kovy-lang/bin/kovy",
-  "kovy_details_panel": "auto",
+  "kovy_details_mode": "auto",
   "initialization_options": {
     "noNimgen": true,
     "debounceMs": 600

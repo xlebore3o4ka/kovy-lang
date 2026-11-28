@@ -1,8 +1,8 @@
 # Editor tooling
 
 - [`sublime/Kovy`](sublime/Kovy/README.md) — Sublime Text package with Kovy
-  syntax highlighting, docs-matching color schemes, smart Enter, a dynamic
-  diagnostic details panel, and LSP integration.
+  syntax highlighting, docs-matching color schemes, smart Enter, a separate
+  diagnostic details tab, and LSP integration.
 - [`lsp/kovy_lsp.py`](lsp/kovy_lsp.py) — dependency-free stdio LSP server with
   diagnostics from the compiler's JSON report.
 

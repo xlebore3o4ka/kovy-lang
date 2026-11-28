@@ -1,0 +1,20 @@
+%YAML 1.2
+---
+name: Kovy Diagnostics
+hidden: true
+scope: text.kovy-diagnostics
+
+contexts:
+  main:
+    - match: '^.*\(\d+,\d+\) \[[^\]]+\](?: \w+)?$'
+      scope: markup.heading.kovy-diagnostics
+    - match: '^(\s*V\s+)([\^~]+)$'
+      captures:
+        1: markup.quote.kovy-diagnostics
+        2: invalid.illegal.kovy-diagnostics
+    - match: '^\s*\|.*$'
+      scope: markup.quote.kovy-diagnostics
+    - match: '^(No Kovy diagnostic|Move the caret|F4 /).*$'
+      scope: comment.kovy-diagnostics
+    - match: '^  \S.*$'
+      scope: comment.kovy-diagnostics

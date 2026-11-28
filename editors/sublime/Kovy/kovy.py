@@ -4,13 +4,15 @@ Diagnostics, hover text, and diagnostic navigation come from the LSP package
 and the Kovy language server in ``editors/lsp/kovy_lsp.py``.  This module also
 adds the small editor conveniences that are not part of LSP:
 
-* a dynamic text panel with the details of the diagnostic under the caret;
+* a separate scratch view with the details of the diagnostic under the caret;
 * smart Enter, which adds one indentation level after a block-opening ``:``;
 * a guard for the comment shortcuts, because Kovy has no comments.
 
-The syntax highlighting and the color schemes remain useful without LSP; the
-diagnostics panel and the LSP keybindings simply do nothing until a language
-server session is attached.
+The details view is a normal tab, created the same way as a Terminus view.  It
+is not an output panel: it can be moved to another group, compared side by
+side with the source, or closed like any other tab.  The syntax highlighting
+and the color schemes remain useful without LSP; the details view and the LSP
+keybindings simply do nothing until a language server session is attached.
 """
 
 import os
@@ -21,12 +23,15 @@ import sublime
 import sublime_plugin
 
 
-PANEL_NAME = "kovy_diagnostics"
-PANEL_PATH = "output." + PANEL_NAME
+DETAIL_SYNTAX = "Packages/Kovy/Kovy Diagnostics.sublime-syntax"
 SETTINGS_FILE = "Kovy.sublime-settings"
 
 # view id -> list of (LSP Diagnostic, sublime.Region)
 _DIAGNOSTICS = {}
+
+# window id -> details view id / source view id
+_DETAIL_VIEWS = {}
+_DETAIL_SOURCES = {}
 
 _LSP_PLUGIN_CLASS = None
 _LSP_IMPORT_ATTEMPTS = 0
@@ -45,8 +50,13 @@ def _is_kovy(view):
     return bool(view) and view.match_selector(0, "source.kovy")
 
 
-def _panel_mode(view):
-    mode = str(_setting(view, "kovy_details_panel", "manual")).strip().lower()
+def _details_mode(view):
+    settings = view.settings()
+    mode = settings.get("kovy_details_mode")
+    if mode is None:
+        # Backwards compatibility with the first panel-based version.
+        mode = settings.get("kovy_details_panel")
+    mode = str(mode if mode is not None else "manual").strip().lower()
     if mode not in ("auto", "manual", "off"):
         return "manual"
     return mode
@@ -147,54 +157,88 @@ def _format_diagnostics(view, diagnostics):
 
 
 # ---------------------------------------------------------------------------
-# Panel plumbing
+# Details view plumbing
 
 
-def _panel_visible(window):
-    return window.active_panel() == PANEL_PATH
+def _detail_view(window):
+    view_id = _DETAIL_VIEWS.get(window.id())
+    if view_id is None:
+        return None
+    view = sublime.View(view_id)
+    if not view.is_valid() or view.window() != window:
+        _DETAIL_VIEWS.pop(window.id(), None)
+        _DETAIL_SOURCES.pop(window.id(), None)
+        return None
+    return view
 
 
-def _write_panel(window, text):
-    panel = window.find_output_panel(PANEL_NAME)
-    if panel is None:
-        panel = window.create_output_panel(PANEL_NAME)
-        settings = panel.settings()
-        settings.set("word_wrap", False)
-        settings.set("gutter", False)
-        settings.set("line_numbers", False)
-        settings.set("scroll_past_end", False)
-        settings.set("draw_white_space", "none")
-        # Call create_output_panel a second time so Sublime re-reads the
-        # panel settings.  This is the same pattern used by Default/exec.py.
-        panel = window.create_output_panel(PANEL_NAME)
-    if panel is None:
-        return
-    panel.set_read_only(False)
-    panel.run_command("kovy_panel_replace", {"text": text})
-    panel.set_read_only(True)
+def _detail_title(source_view):
+    name = source_view.file_name()
+    if name:
+        name = os.path.basename(name)
+    else:
+        name = source_view.name() or "buffer.kovy"
+    return "Kovy Diagnostics: " + name
 
 
-def _show_panel(window, view):
-    if not _panel_visible(window):
-        window.run_command("show_panel", {"panel": PANEL_PATH})
-    if window.active_view() != view:
-        window.focus_view(view)
+def _create_details(window, source_view):
+    group, _ = window.get_view_index(source_view)
+    detail = window.new_file()
+    detail.set_scratch(True)
+    detail.assign_syntax(DETAIL_SYNTAX)
+    settings = detail.settings()
+    settings.set("kovy_diagnostics_view", True)
+    settings.set("gutter", False)
+    settings.set("line_numbers", False)
+    settings.set("word_wrap", False)
+    settings.set("draw_white_space", "none")
+    settings.set("scroll_past_end", False)
+    settings.set("highlight_line", False)
+    settings.set("auto_complete", False)
+    settings.set("spell_check", False)
+    detail.set_name(_detail_title(source_view))
+    _DETAIL_VIEWS[window.id()] = detail.id()
+    _DETAIL_SOURCES[window.id()] = source_view.id()
+    if group >= 0:
+        # Keep the diagnostics tab next to the source, even when the source is
+        # in a non-active group.
+        try:
+            window.set_view_index(
+                detail, group, len(window.views_in_group(group))
+            )
+        except Exception:
+            pass
+    return detail
 
 
-def _hide_panel(window, view=None):
-    window.run_command("hide_panel", {"panel": PANEL_PATH})
-    if view is not None and window.active_view() != view:
-        window.focus_view(view)
+def _write_details(detail, text):
+    detail.set_read_only(False)
+    detail.run_command("kovy_detail_replace", {"text": text})
+    detail.set_read_only(True)
 
 
-def _update_panel_for_view(view, force_show=False):
+def _close_details(window, source_view=None):
+    detail = _detail_view(window)
+    if detail is not None:
+        detail.close()
+    _DETAIL_VIEWS.pop(window.id(), None)
+    _DETAIL_SOURCES.pop(window.id(), None)
+    if (
+        source_view is not None
+        and source_view.is_valid()
+        and source_view.window() == window
+    ):
+        window.focus_view(source_view)
+
+
+def _update_details_for_view(view, force_show=False):
     if not view.is_valid() or not _is_kovy(view):
         return
     window = view.window()
     if window is None:
         return
 
-    mode = _panel_mode(view)
+    mode = _details_mode(view)
     if not force_show and mode == "off":
         return
 
@@ -203,27 +247,37 @@ def _update_panel_for_view(view, force_show=False):
     diagnostics = _diagnostic_under_point(view, point)
     text = _format_diagnostics(view, diagnostics)
 
-    visible = _panel_visible(window)
-    if diagnostics or force_show or visible:
-        _write_panel(window, text)
+    detail = _detail_view(window)
+    previous = window.active_view()
+    created = False
+    if detail is None:
+        if force_show or (mode == "auto" and diagnostics):
+            detail = _create_details(window, view)
+            created = True
+        else:
+            return
+
+    _DETAIL_SOURCES[window.id()] = view.id()
+    detail.set_name(_detail_title(view))
+    _write_details(detail, text)
 
     if force_show:
-        if not visible:
-            _show_panel(window, view)
-    elif diagnostics:
-        if mode == "auto" and not visible:
-            _show_panel(window, view)
-    elif visible and mode == "auto":
-        _hide_panel(window, view)
+        window.focus_view(detail)
+    elif created:
+        # A new tab steals focus.  Return to wherever the user was before.
+        if previous is not None and previous.is_valid():
+            window.focus_view(previous)
+        else:
+            window.focus_view(view)
 
 
 def _store_diagnostics(view, session_buffer):
     entries = list(session_buffer.diagnostics)
     _DIAGNOSTICS[view.id()] = entries
-    sublime.set_timeout(lambda: _update_panel_for_view(view), 0)
+    sublime.set_timeout(lambda: _update_details_for_view(view), 0)
 
 
-class KovyPanelReplaceCommand(sublime_plugin.TextCommand):
+class KovyDetailReplaceCommand(sublime_plugin.TextCommand):
     def run(self, edit, text=""):
         self.view.replace(edit, sublime.Region(0, self.view.size()), text)
 
@@ -233,20 +287,31 @@ class KovyPanelReplaceCommand(sublime_plugin.TextCommand):
 
 
 class KovyShowDetailsCommand(sublime_plugin.TextCommand):
-    """Toggle the dynamic Kovy diagnostics panel."""
+    """Open, focus, or close the Kovy diagnostics tab."""
 
     def run(self, edit):
-        if not _is_kovy(self.view):
-            sublime.status_message("Kovy: the active view is not Kovy source")
-            return
         window = self.view.window()
         if window is None:
             return
-        if _panel_visible(window):
-            _hide_panel(window, self.view)
+
+        detail = _detail_view(window)
+        if detail is not None and detail.id() == self.view.id():
+            source_id = _DETAIL_SOURCES.get(window.id())
+            source = sublime.View(source_id) if source_id is not None else None
+            if source is not None and not source.is_valid():
+                source = None
+            _close_details(window, source)
             return
-        _update_panel_for_view(self.view, force_show=True)
-        _show_panel(window, self.view)
+
+        if not _is_kovy(self.view):
+            sublime.status_message("Kovy: the active view is not Kovy source")
+            return
+
+        if detail is not None:
+            window.focus_view(detail)
+            return
+
+        _update_details_for_view(self.view, force_show=True)
 
 
 class KovyEnterCommand(sublime_plugin.TextCommand):
@@ -386,7 +451,7 @@ def _try_register_lsp():
             if notification.get("method") != "textDocument/publishDiagnostics":
                 return
             # LSP handles the notification after this hook; wait for the
-            # diagnostics list to be updated before refreshing the panels.
+            # diagnostics list to be updated before refreshing the views.
             sublime.set_timeout(self._store_all, 120)
 
     KovyLspPlugin.register()
@@ -397,18 +462,32 @@ class KovyEventListener(sublime_plugin.EventListener):
 
     def on_activated_async(self, view):
         if _is_kovy(view):
-            sublime.set_timeout(lambda: _update_panel_for_view(view), 0)
+            sublime.set_timeout(lambda: _update_details_for_view(view), 0)
 
     def on_selection_modified_async(self, view):
         if _is_kovy(view) and view.id() in _DIAGNOSTICS:
-            sublime.set_timeout(lambda: _update_panel_for_view(view), 0)
+            sublime.set_timeout(lambda: _update_details_for_view(view), 0)
 
     def on_close(self, view):
         _DIAGNOSTICS.pop(view.id(), None)
+        for window_id, detail_id in list(_DETAIL_VIEWS.items()):
+            if detail_id == view.id():
+                _DETAIL_VIEWS.pop(window_id, None)
+                _DETAIL_SOURCES.pop(window_id, None)
+
+
+def _cleanup_stale_details():
+    # Scratch detail views can be restored by the session after a restart.
+    # They are ephemeral and should not outlive the editor session.
+    for window in sublime.windows():
+        for view in list(window.views()):
+            if view.settings().get("kovy_diagnostics_view"):
+                view.close()
 
 
 def plugin_loaded():
     _try_register_lsp()
+    sublime.set_timeout(_cleanup_stale_details, 300)
 
 
 def plugin_unloaded():
@@ -420,3 +499,5 @@ def plugin_unloaded():
             pass
         _LSP_PLUGIN_CLASS = None
     _DIAGNOSTICS.clear()
+    _DETAIL_VIEWS.clear()
+    _DETAIL_SOURCES.clear()

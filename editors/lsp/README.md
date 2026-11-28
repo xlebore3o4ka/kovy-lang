@@ -70,7 +70,7 @@ Each diagnostic has:
 | `data.sourceLine` | The original source line from the report |
 
 Keeping the clean message and `addinfo` separately in `data` lets a client
-render its own diagnostic panel in the compiler's original layout while hover
+render its own diagnostic view in the compiler's original layout while hover
 popups and the status bar still show the combined `message`.
 
 ## Configuration

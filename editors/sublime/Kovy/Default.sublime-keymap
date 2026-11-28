@@ -13,12 +13,19 @@
     ]
   },
 
-  // Toggle the dynamic details panel for the diagnostic under the caret.
+  // Open/focus the diagnostics tab, or close it when pressed inside the tab.
   {
     "keys": ["primary+alt+k"],
     "command": "kovy_show_details",
     "context": [
       { "key": "selector", "operator": "equal", "operand": "source.kovy" }
+    ]
+  },
+  {
+    "keys": ["primary+alt+k"],
+    "command": "kovy_show_details",
+    "context": [
+      { "key": "selector", "operator": "equal", "operand": "text.kovy-diagnostics" }
     ]
   },
 

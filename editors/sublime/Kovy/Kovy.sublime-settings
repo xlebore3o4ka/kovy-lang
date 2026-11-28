@@ -41,6 +41,6 @@
   "kovy_lsp_server": "",
   "kovy_executable": "",
 
-  "kovy_details_panel": "manual",
+  "kovy_details_mode": "manual",
   "kovy_smart_enter": true
 }

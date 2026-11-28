@@ -187,7 +187,8 @@ def _to_lsp_diagnostic(diagnostic, text):
 
     # The LSP message is what hover popups and the status bar display, so it
     # includes the optional addinfo.  The original message and addinfo are
-    # also kept separately in `data` for clients that render their own panel.
+    # also kept separately in `data` for clients that render their own
+    # diagnostic view.
     message_text = str(diagnostic.get("message") or "")
     addinfo = str(diagnostic.get("addinfo") or "").strip()
     message = message_text
