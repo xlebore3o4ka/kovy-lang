@@ -47,17 +47,10 @@
     ]
   },
 
-  // Kovy has no comments; `#` is the dereference operator.
-  {
-    "keys": ["primary+/"],
-    "command": "kovy_no_comments",
-    "context": [
-      { "key": "selector", "operator": "equal", "operand": "source.kovy" }
-    ]
-  },
+  // Kovy only has `--` line comments, so block comment toggling is disabled.
   {
     "keys": ["primary+shift+/"],
-    "command": "kovy_no_comments",
+    "command": "kovy_no_block_comments",
     "context": [
       { "key": "selector", "operator": "equal", "operand": "source.kovy" }
     ]

@@ -151,11 +151,19 @@ the layout follows a split resize without reopening the tab.
 indentation level.  Other lines keep their current indentation.  Set
 `kovy_smart_enter` to `false` to use Sublime's normal Enter behaviour.
 
-### No comment shortcuts
+### Comments
 
-Kovy has no comments, and `#` is the dereference operator.  `Ctrl+/` and
-`Ctrl+Shift+/` (`Cmd+/` and `Cmd+Shift+/` on macOS) show a status-bar reminder
-instead of inserting `#`.  The guard only applies to `source.kovy`.
+Kovy uses `--` for line comments; there are no block comments.  A comment runs
+to the end of the line and may follow code:
+
+```kovy
+-- a whole-line comment
+int x = 1 -- a trailing comment
+```
+
+`Ctrl+/` (`Cmd+/` on macOS) toggles line comments.  `Ctrl+Shift+/`
+(`Cmd+Shift+/`) shows a reminder that Kovy has no block comments.  `#` remains
+the dereference operator, not a comment marker.
 
 ## Settings
 

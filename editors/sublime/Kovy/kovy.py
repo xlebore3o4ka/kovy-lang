@@ -7,7 +7,8 @@ adds the small editor conveniences that are not part of LSP:
 * a separate scratch view with the details of the diagnostic under the caret,
   which uses a shorter layout when the tab is narrower than 80 columns;
 * smart Enter, which adds one indentation level after a block-opening ``:``;
-* a guard for the comment shortcuts, because Kovy has no comments.
+* a guard for the block-comment shortcut, because Kovy only has ``--`` line
+  comments.
 
 The details view is a normal tab, created the same way as a Terminus view.  It
 is not an output panel: it can be moved to another group, compared side by
@@ -455,8 +456,10 @@ class KovyEnterCommand(sublime_plugin.TextCommand):
             indent = re.match(r"[ \t]*", line_text).group(0)
 
             # A block opener is the last non-whitespace character before the
-            # caret.  Kovy has no comments or strings, so this is unambiguous.
-            if prefix.rstrip().endswith(":"):
+            # caret.  A line comment may end in `:`, so ignore the colon when
+            # the caret is inside one.
+            in_comment = view.match_selector(selection.begin(), "comment.line")
+            if not in_comment and prefix.rstrip().endswith(":"):
                 indent += unit
 
             text = "\n" + indent
@@ -469,12 +472,12 @@ class KovyEnterCommand(sublime_plugin.TextCommand):
             view.show(min(new_points))
 
 
-class KovyNoCommentsCommand(sublime_plugin.TextCommand):
-    """Explain that Kovy has no comments; ``#`` is dereference."""
+class KovyNoBlockCommentsCommand(sublime_plugin.TextCommand):
+    """Explain that Kovy only has ``--`` line comments."""
 
     def run(self, edit):
         sublime.status_message(
-            "Kovy has no comments. '#' is the dereference operator, not a comment."
+            "Kovy has no block comments. Use '--' for a line comment."
         )
 
 
