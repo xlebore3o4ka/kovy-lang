@@ -372,6 +372,8 @@ proc visitExpected(self: Sema, node: Expr, expectedType: Type): Type =
       for overload in overloads:
         if sameType(overload.signature, expectedInner):
           sym.resolvedOverloadId = overload.overloadId
+          node.resolvedType = overload.signature
+          node.resolvedTypeSet = true
           return overload.signature
 
   return self.visit(node)
@@ -517,6 +519,8 @@ proc resolveOverloadCall(self: Sema, node: Call,
 
   if candidates.len == 1:
     node.resolvedOverloadId = candidates[0].overloadId
+    node.value.resolvedType = candidates[0].signature
+    node.value.resolvedTypeSet = true
     let returnType = candidates[0].signature.funcReturnType[]
     node.isVoidCall = returnType.kind == typeVoid
     node.grantsWrite = returnType.kind == typeMutable
@@ -1055,6 +1059,9 @@ proc visit*(self: Sema, node: Expr): Type =
   of nkAlloc:  result = self.visit(Alloc(node))
   of nkArrayLit: result = self.visit(ArrayLit(node))
   else: result = newErrorType()
+
+  node.resolvedType = result
+  node.resolvedTypeSet = true
 
 proc visit*(self: Sema, node: Stmt): bool =
   case node.kind

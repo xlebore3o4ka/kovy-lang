@@ -1,0 +1,225 @@
+import std/[os, sets, tables, unittest]
+
+import parser/[lexer, parser]
+import errors
+import ast
+import types
+import visitors/[sema, lifetime]
+
+const localePath =
+  currentSourcePath().parentDir() / ".." / "src" / "error_locales" / "en.json"
+
+proc semaAnalyze(source: string): tuple[tree: Stmt, ctx: ErrorContext] =
+  let ctx = newErrorContext(localePath)
+  let files = FileTracker()
+  let lexer = newLexer(source, ctx, files.newFile("<test>", source))
+  let parser = newParser(lexer, ctx)
+  let tree = parser.parse()
+
+  let sema = newSema(ctx, files)
+  discard sema.visit(tree)
+  sema.finalize()
+  result = (tree: tree, ctx: ctx)
+
+proc ownerTable(): Table[CellId, CellInfo] =
+  result = initTable[CellId, CellInfo]()
+  result[1] = CellInfo(owner: Owner(kind: okGlobal))
+  result[2] = CellInfo(owner: Owner(kind: okFrame, frame: 5))
+  result[3] = CellInfo(owner: Owner(kind: okCaller, fn: 7, index: 1))
+
+suite "lifetime values":
+  test "empty value is empty and known":
+    let v = emptyValue()
+    check v.isEmpty
+    check not v.hasUnknown
+    check not v.containsUnknown
+
+  test "cell values and union accumulate cells":
+    let a = cellValue(1)
+    let b = cellValue(2)
+    let v = union(a, b)
+    check v.cells.len == 2
+    check CellRef(kind: crCell, cell: 1) in v.cells
+    check CellRef(kind: crCell, cell: 2) in v.cells
+    check not v.isEmpty
+
+  test "union is commutative for contents":
+    let a = union(cellValue(3), funcParamValue(1, 0))
+    let b = union(cellValue(4), funcParamValue(1, 0))
+    check union(a, b) == union(b, a)
+    check union(a, b).funcParams.len == 1
+
+  test "unknown survives union":
+    let v = union(unknownValue(), cellValue(1))
+    check v.hasUnknown
+    check v.cells.len == 1
+    check not v.isEmpty
+
+  test "add mutates the destination in place":
+    var v = cellValue(1)
+    v.add cellValue(2)
+    check v.cells.len == 2
+
+  test "cloneValue copies contents":
+    let source = union(cellValue(1), unknownValue())
+    let copy = cloneValue(source)
+    check copy == source
+
+suite "lifetime substitution":
+  test "function parameters are replaced by arguments":
+    let callee = 3
+    let v = union(funcParamValue(callee, 0), funcParamValue(callee, 1))
+    let result = substitute(v, callee,
+                            @[cellValue(10), cellValue(11)], @[])
+    check result.cells.len == 2
+    check result.funcParams.len == 0
+    check CellRef(kind: crCell, cell: 10) in result.cells
+    check CellRef(kind: crCell, cell: 11) in result.cells
+
+  test "caller contents are replaced by actual contents":
+    let callee = 4
+    let v = callerContentsValue(callee, 0)
+    let result = substitute(v, callee, @[], @[cellValue(20)])
+    check result.callerContents.len == 0
+    check CellRef(kind: crCell, cell: 20) in result.cells
+
+  test "symbols of other functions stay symbolic":
+    let v = funcParamValue(9, 0)
+    let result = substitute(v, 3, @[cellValue(1)], @[])
+    check result.funcParams.len == 1
+    check (fn: 9, index: 0) in result.funcParams
+
+  test "a missing argument becomes unknown":
+    let v = funcParamValue(3, 1)
+    let result = substitute(v, 3, @[cellValue(1)], @[])
+    check result.hasUnknown
+
+suite "lifetime owners":
+  test "owner kinds are reported":
+    let cells = ownerTable()
+    check ownerOf(CellRef(kind: crCell, cell: 1), cells).kind == okGlobal
+    check ownerOf(CellRef(kind: crCell, cell: 2), cells).kind == okFrame
+    check ownerOf(CellRef(kind: crCell, cell: 3), cells).kind == okCaller
+
+  test "caller references are caller-owned":
+    let cells = ownerTable()
+    let callerRef = CellRef(kind: crCaller, fn: 7, index: 0)
+    check ownerOf(callerRef, cells).kind == okCaller
+    check ownerOf(callerRef, cells).fn == 7
+
+  test "frame, caller and global predicates":
+    let cells = ownerTable()
+    check cellValue(1).containsFrame(cells) == false
+    check cellValue(2).containsFrame(cells)
+    check cellValue(3).containsCaller(cells)
+    check not cellValue(2).containsCaller(cells)
+
+  test "unknown cells are treated as dead frames":
+    let cells = ownerTable()
+    check cellValue(99).containsFrameNotIn(cells, initHashSet[FuncId]())
+
+  test "live frames are accepted":
+    let cells = ownerTable()
+    var live = initHashSet[FuncId]()
+    live.incl 5
+    check not cellValue(2).containsFrameNotIn(cells, live)
+    live.excl 5
+    check cellValue(2).containsFrameNotIn(cells, live)
+
+  test "captures participate in owner checks":
+    var v = emptyValue()
+    v.captures.incl CellRef(kind: crCell, cell: 2)
+    check v.containsFrame(ownerTable())
+
+suite "lifetime environments":
+  test "new environments can be nested":
+    let parent = newEnv()
+    parent.defineVar("x", VarInfo(typ: newIntType(), loc: 1))
+    let child = childEnv(parent)
+    var found = false
+    let info = lookupVar(child, "x", found)
+    check found
+    check info.loc == 1
+
+  test "cloning an environment keeps cells independent":
+    let env = newEnv()
+    env.setCell(1, cellValue(1))
+    let copy = cloneEnv(env)
+    copy.setCell(2, cellValue(2))
+    check 1 in env.cells
+    check 2 notin env.cells
+    check 2 in copy.cells
+
+  test "cell lookup walks the parent chain":
+    let parent = newEnv()
+    parent.setCell(1, cellValue(3))
+    let child = childEnv(parent)
+    check child.getCell(1).cells.len == 1
+    check child.getCell(99).isEmpty
+
+  test "merging branches unions cell contents":
+    let pre = newEnv()
+    pre.setCell(1, emptyValue())
+    let a = cloneEnv(pre)
+    a.setCell(1, cellValue(10))
+    let b = cloneEnv(pre)
+    b.setCell(1, cellValue(11))
+    let merged = mergeEnv(pre, a, b)
+    check merged.getCell(1).cells.len == 2
+
+  test "sameState compares cell contents only":
+    let a = newEnv()
+    a.setCell(1, cellValue(1))
+    let b = cloneEnv(a)
+    check sameState(a, b)
+    b.setCell(1, cellValue(2))
+    check not sameState(a, b)
+
+suite "lifetime types":
+  test "pointer and function types are references":
+    check isPointerType(newPtrType(newIntType()))
+    check isFuncType(newFuncType(newVoidType(), @[]))
+    check isReferenceType(newPtrType(newIntType()))
+    check not isReferenceType(newIntType())
+    check isMutableType(newMutableType(newIntType()))
+
+  test "one mutable wrapper is stripped":
+    check isPointerType(newMutableType(newPtrType(newIntType())))
+    check pointee(newMutableType(newPtrType(newIntType()))).toStr == "int"
+
+  test "function declaration type keeps argument and return types":
+    let tree = semaAnalyze("""
+int add(int a, bool mut b):
+  return a
+""").tree
+    let decl = FuncDecl(Block(tree).stmts[0])
+    let typ = functionType(decl)
+    check typ.funcReturnType[].toStr == "int"
+    check typ.funcArgTypes.len == 2
+    check typ.funcArgTypes[0].toStr == "int"
+    check typ.funcArgTypes[1].toStr == "mutable[bool]"
+
+suite "resolved expression types":
+  test "binary expressions record their type":
+    let analyzed = semaAnalyze("""
+int x = 1 + 2
+""")
+    check analyzed.ctx.errors.len == 0
+    let decl = Decl(Block(analyzed.tree).stmts[0])
+    let value = decl.getDeclValue("x")
+    check value.resolvedTypeSet
+    check value.resolvedType.kind == typeInt
+
+  test "symbols and calls record their types":
+    let analyzed = semaAnalyze("""
+int add(int a, int b):
+  return a + b
+int x = add(1, 2)
+""")
+    check analyzed.ctx.errors.len == 0
+    let decl = Decl(Block(analyzed.tree).stmts[1])
+    let call = Call(decl.getDeclValue("x"))
+    check call.resolvedTypeSet
+    check call.resolvedType.kind == typeInt
+    check call.value.resolvedTypeSet
+    check call.value.resolvedType.kind == typeFunc

@@ -32,6 +32,8 @@ type
     
   Expr* = ref object of Node
     grantsWrite*: bool  # sema result: pointer expression grants write access
+    resolvedType*: Type  # sema result: the expression's type
+    resolvedTypeSet*: bool  # distinguishes a real type from default Type()
   Stmt* = ref object of Node
 
   InvalidExpr* = ref object of Expr
