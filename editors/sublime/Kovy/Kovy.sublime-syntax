@@ -19,10 +19,13 @@
 #   storage.type.primitive.kovy        int / bool / void
 #   storage.modifier.mutable.kovy      mut
 #   storage.modifier.pointer.kovy      * in a type expression
+#   storage.type.slice.kovy            [] in a slice type expression
 #   keyword.other.alloc.kovy           alloc
 #   keyword.other.of.kovy              of
 #   keyword.operator.dereference.kovy  #
 #   keyword.operator.address-of.kovy   addr
+#   keyword.operator.range.kovy        .. in x[start..finish]
+#   variable.other.property.kovy       field name after `.`
 #   comment.line.double-dash.kovy      -- line comment
 #   meta.declaration.kovy              declaration (type + names + init)
 #   meta.function.parameters.kovy      function parameter list
@@ -30,6 +33,7 @@
 #   meta.type.function.kovy            function type argument list
 #   meta.control.kovy                  if/elif/else/while/return/break/continue
 #   meta.array.kovy                    array literal
+#   meta.subscript.kovy                index or slice suffix
 #   meta.grouping.kovy                 parenthesised expression
 #
 # LSP semantic-token mapping used by the client:
@@ -37,7 +41,9 @@
 #   entity.name.function.call.kovy    -> function
 #   variable.parameter.kovy           -> parameter
 #   variable.other.kovy               -> variable
+#   variable.other.property.kovy      -> property
 #   storage.type.primitive.kovy       -> type
+#   storage.type.slice.kovy           -> type
 #   storage.modifier.*.kovy           -> modifier / operator
 #   keyword.*.kovy                    -> keyword / operator
 #   constant.numeric.*.kovy           -> number
@@ -181,6 +187,10 @@ contexts:
     - match: '[ \t]+'
     - match: '\*+'
       scope: storage.modifier.pointer.kovy
+    # `T[]` is a slice type.  The empty brackets are a type suffix, not an
+    # array literal or an index expression.
+    - match: '\[[ \t]*\]'
+      scope: storage.type.slice.kovy
     - match: '\('
       scope: punctuation.section.type-arguments.begin.kovy
       push: type-argument-list
@@ -311,13 +321,50 @@ contexts:
     - match: '\n'
     - include: expression
 
-  # After a call, grouping, or array literal, `(` is a postfix call.  Chained
-  # calls are common in Kovy because function values are first class.
+  # After a call, grouping, array literal, identifier, index, or field access,
+  # a chain of postfix operations may follow.  Whitespace is skipped by the
+  # lexer, so `x [0]` and `x . data` are the same accesses as `x[0]` and
+  # `x.data`.
   postfix:
+    - match: '[ \t]+'
     - match: '(?=[ \t]*\()'
       push: call-open
+    - match: '\['
+      scope: punctuation.section.index.begin.kovy
+      push: subscript-body
+    - match: '\.(?!\.)'
+      scope: punctuation.accessor.dot.kovy
+      push: field-access
     - match: '(?=[\s\S])'
       pop: true
+
+  # The identifier after `.` is a field name, not a value reference.  Keep the
+  # accessor punctuation scoped separately so the LSP client can emit a
+  # property semantic token without dragging the dot along with it.
+  field-access:
+    - match: '[ \t]+'
+    - match: '{{ident}}'
+      scope: variable.other.property.kovy
+      set: postfix
+    - match: '(?=\n)'
+      set: postfix
+    - match: '(?=\S)'
+      set: postfix
+
+  # `target[index]` or `target[start..finish]`.  The target may be a slice or
+  # a pointer; the grammar only needs to distinguish the suffix from an array
+  # literal.  Bracketed groups accept free layout, like calls and arrays.
+  subscript-body:
+    - meta_scope: meta.subscript.kovy
+    - match: '\]'
+      scope: punctuation.section.index.end.kovy
+      set: postfix
+    - match: '\.\.'
+      scope: keyword.operator.range.kovy
+    - match: ','
+      scope: invalid.illegal.subscript-separator.kovy
+    - match: '\n'
+    - include: expression
 
   grouping:
     - match: '\('
@@ -370,3 +417,6 @@ contexts:
   identifier:
     - match: '\b{{ident}}\b'
       scope: variable.other.kovy
+      # Push, rather than set, so the surrounding expression survives and can
+      # continue with a binary operator after the postfix chain ends.
+      push: postfix
