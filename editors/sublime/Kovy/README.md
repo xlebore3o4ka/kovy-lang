@@ -128,6 +128,7 @@ own layout:
   V             ~~~~~~
 Unknown symbol: 'conter'
   Perhaps you meant 'counter'?
+Docs: Ctrl+Alt+G opens the error reference.
 ```
 
 It includes the kind, phase, file, column, line, source line, message, and
@@ -149,6 +150,7 @@ kovy-test/game.kovy(13,2)
   |             ~~~~~~
 Unknown symbol: 'conter'
   Perhaps you meant 'counter'?
+Docs: Ctrl+Alt+G opens the error reference.
 ```
 
 The width is measured again when the tab is focused and while it is visible, so

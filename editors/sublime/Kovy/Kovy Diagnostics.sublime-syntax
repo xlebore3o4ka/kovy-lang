@@ -29,7 +29,7 @@ contexts:
       escape: $\n?
     - match: '^\s*\|.*$'
       scope: markup.quote.kovy-diagnostics
-    - match: '^(No Kovy diagnostic|Move the caret|F4 /).*$'
+    - match: '^(No Kovy diagnostic|Move the caret|F4 /|Docs:).*$'
       scope: comment.kovy-diagnostics
     - match: '^  \S.*$'
       scope: comment.kovy-diagnostics

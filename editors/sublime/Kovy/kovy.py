@@ -214,17 +214,28 @@ def _short_path(view):
     return base
 
 
+def _docs_shortcut():
+    return "Cmd+Alt+G" if sublime.platform() == "osx" else "Ctrl+Alt+G"
+
+
+def _docs_hint():
+    return "Docs: %s opens the error reference." % _docs_shortcut()
+
+
 def _format_diagnostics(view, diagnostics, narrow=False):
+    hint = _docs_hint()
     if not diagnostics:
         return (
             "No Kovy diagnostic under the caret.\n"
             "\n"
             "Move the caret over an error to see its details.\n"
             "F4 / Shift+F4 jump to the next / previous diagnostic.\n"
+            + hint
+            + "\n"
         )
     return "\n\n".join(
         _format_diagnostic(view, d, narrow) for d in diagnostics
-    )
+    ) + "\n\n" + hint
 
 
 # ---------------------------------------------------------------------------
