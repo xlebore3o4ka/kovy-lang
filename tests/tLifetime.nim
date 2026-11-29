@@ -435,10 +435,53 @@ int get(int x):
   return #(#(board + 0) + x)
 """).len == 0
 
-  test "assigning an unknown scalar is not a lifetime error":
+  test "storing an unknown scalar into a global is rejected":
     check analyzeLifetime("""
 int mut g = 0
 void f():
   int** mut pp = alloc 1 of int*
   g = #(#pp + 0)
+""") == @[errUnknownLifetime]
+
+  test "reading an unknown scalar into a local is accepted":
+    check analyzeLifetime("""
+int f():
+  int** mut pp = alloc 1 of int*
+  int v = #(#pp + 0)
+  return v
+""").len == 0
+
+suite "lifetime analysis pointer laundering":
+  test "pointer difference cannot launder a local address":
+    check analyzeLifetime("""
+int* launder(int* base):
+  int mut local = 99
+  int diff = addr local - base
+  return base + diff
+""") == @[errReturnLocalPointer]
+
+  test "a helper returning a frame-derived offset cannot launder it":
+    check analyzeLifetime("""
+int offset(int* base):
+  int mut local = 99
+  return addr local - base
+int* f(int* base):
+  return base + offset(base)
+""") == @[errReturnLocalPointer]
+
+  test "stashing a frame-derived offset in a global is rejected":
+    check analyzeLifetime("""
+int mut saved = 0
+void f():
+  int mut local = 1
+  int* mut base = alloc 1 of int
+  saved = addr local - base
+""") == @[errStoreLocalPointer]
+
+  test "pointer difference of caller pointers is accepted":
+    check analyzeLifetime("""
+int diff(int* a, int* b):
+  return a - b
+int* f(int* a, int* b):
+  return a + diff(a, b)
 """).len == 0

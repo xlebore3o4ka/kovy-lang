@@ -121,9 +121,11 @@ proc visit*(self: Nimgen, node: Call): string =
 
 template parenIfBin(it, n: untyped): string =
   var res: string
-  if n.kind == nkBinary: res.add "("
+  let needsParens = n.kind == nkBinary or
+    (n.kind == nkUnary and Unary(n).token.kind == tkAddr)
+  if needsParens: res.add "("
   res.add it.visit(n)
-  if n.kind == nkBinary: res.add ")"
+  if needsParens: res.add ")"
   res
 
 proc nimOp(k: Token): string =

@@ -63,6 +63,23 @@ void f():
 
 A function pointer allocation is still frame-owned stack storage.
 
+<a id="TRG-errStoreLocalPointer-offset"></a>
+### TRG-errStoreLocalPointer-offset
+
+<!-- expect-errors: errStoreLocalPointer -->
+```kovy
+int mut saved = 0
+void f():
+  int mut local = 1
+  int* mut base = alloc 1 of int
+  saved = addr local - base
+```
+
+A pointer difference is an `int`, but it still carries the frame cell of
+`local`. Storing it into a global would let a later frame reconstruct a pointer
+into dead storage, so the store is rejected even though the destination is a
+scalar.
+
 ## Near misses
 
 - Storing a global pointer into a global is accepted.
@@ -71,8 +88,11 @@ A function pointer allocation is still frame-owned stack storage.
 - Storing a local pointer into a local cell of the same frame is accepted.
 - Storing a local pointer through a pointer parameter is accepted when the
   destination is caller-owned local storage of the calling frame.
-- Storing a non-reference scalar is never a lifetime error, even when its value
-  came from an unknown pointer read.
+- Storing a plain non-reference scalar is not a lifetime error.
+- A scalar that carries frame provenance, such as a pointer difference, is
+  rejected when stored into global or longer-lived memory.
+- Storing an unknown scalar into a local frame cell is accepted; the value is
+  checked if it is later reconstructed as a pointer that escapes.
 
 ## Cascades
 

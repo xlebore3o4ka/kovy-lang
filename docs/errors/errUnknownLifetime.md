@@ -79,9 +79,12 @@ provenance.
 
 ## Near misses
 
-- Reading a scalar through a pointer with unknown contents is accepted; scalars
-  carry no lifetime.
-- Storing a scalar with unknown contents is accepted.
+- Reading a scalar through a pointer with unknown contents into a local cell is
+  accepted; the local frame keeps the value until it is used.
+- Storing that scalar into a global or caller-owned memory is rejected, because
+  a later frame could turn the hidden provenance back into a pointer.
+- A scalar with unknown provenance that is never reconstructed as a pointer can
+  flow through local arithmetic and be returned by value.
 - Reading a pointer parameter's pointee remains symbolic caller content and is
   handled by call-site substitution rather than marked unknown.
 - Known frame-owned references are reported as

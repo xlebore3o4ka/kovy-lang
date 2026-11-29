@@ -222,6 +222,17 @@ proc union*(a, b: Value): Value =
   result.unknown = a.unknown or b.unknown
   result.funcsUnknown = a.funcsUnknown or b.funcsUnknown
 
+proc asPointerOffset*(v: Value): Value =
+  ## Provenance contributed by an integer operand of pointer arithmetic.
+  ## Values read from memory (`callerContents`) describe the pointee, not the
+  ## identity of the pointer they are added to, so they are not mixed into the
+  ## pointer's cell set.
+  result = initValue()
+  result.unknown = v.unknown
+  result.funcsUnknown = v.funcsUnknown
+  for x in v.cells: result.cells.incl x
+  for x in v.funcs: result.funcs.incl x
+
 proc add*(dst: var Value, src: Value) =
   ## In-place union; useful while a summary grows.
   for x in src.cells: dst.cells.incl x
@@ -939,22 +950,27 @@ proc taint(self: LifetimeAnalyzer, env: Env, expr: Expr): Value =
     if binary.token.kind == tkEquals:
       let target = self.lvalueCells(env, binary.lvalue)
       let value = self.taint(env, binary.rvalue)
-      if not binary.lvalue.resolvedTypeSet or
-          isReferenceType(binary.lvalue.resolvedType):
-        self.storeValue(env, target, value, binary)
+      self.storeValue(env, target, value, binary)
       return value
     let left = self.taint(env, binary.lvalue)
     let right = self.taint(env, binary.rvalue)
-    if expr.resolvedTypeSet and isReferenceType(expr.resolvedType) and
-        binary.token.kind in {tkPlus, tkMinus}:
-      if binary.lvalue.resolvedTypeSet and
-          isPointerType(binary.lvalue.resolvedType):
-        return left
-      if binary.rvalue.resolvedTypeSet and
-          isPointerType(binary.rvalue.resolvedType):
-        return right
-      return union(left, right)
-    emptyValue()
+    case binary.token.kind
+    of tkPlus, tkMinus, tkStar, tkSlash, tkPercent:
+      # Arithmetic can move a pointer or rescale a pointer difference.  Keep
+      # the provenance of both operands even when the result is an int, so a
+      # frame-derived offset cannot be laundered back into a pointer later.
+      let leftPointer = binary.lvalue.resolvedTypeSet and
+        isPointerType(binary.lvalue.resolvedType)
+      let rightPointer = binary.rvalue.resolvedTypeSet and
+        isPointerType(binary.rvalue.resolvedType)
+      if leftPointer and not rightPointer:
+        union(left, asPointerOffset(right))
+      elif rightPointer and not leftPointer:
+        union(asPointerOffset(left), right)
+      else:
+        union(left, right)
+    else:
+      emptyValue()
   of nkCall:
     self.callEffects(env, Call(expr))
   else:
@@ -1009,11 +1025,8 @@ proc callEffects(self: LifetimeAnalyzer, env: Env, expr: Call): Value =
       if value.unknown or value.containsFrame(self.cellInfos) or
           value.containsCaller(self.cellInfos):
         self.invalidStore(expr, value, viaCall = true)
-    if expr.resolvedTypeSet and isReferenceType(expr.resolvedType):
-      combined.add unknownValue()
+    combined.add unknownValue()
 
-  if not expr.resolvedTypeSet or not isReferenceType(expr.resolvedType):
-    return emptyValue()
   combined
 
 # Statements
@@ -1032,10 +1045,7 @@ proc analyzeDecl(self: LifetimeAnalyzer, decl: Decl, env: Env) =
     env.vars[entry.name] = VarInfo(typ: typ, loc: loc)
     if entry.value != nil:
       let value = self.taint(env, entry.value)
-      if isReferenceType(typ):
-        self.storeIntoCell(env, loc, value, entry.value)
-      else:
-        env.cells[loc] = emptyValue()
+      self.storeIntoCell(env, loc, value, entry.value)
     else:
       env.cells[loc] = emptyValue()
 
@@ -1043,15 +1053,19 @@ proc analyzeReturn(self: LifetimeAnalyzer, node: Return, env: Env) =
   if node.value == nil:
     return
   let value = self.taint(env, node.value)
-  if node.value.resolvedTypeSet and
-      not isReferenceType(node.value.resolvedType):
-    return
+  let isReference =
+    not node.value.resolvedTypeSet or
+    isReferenceType(node.value.resolvedType)
   if self.checking:
+    if not isReference:
+      return
     if value.unknown:
       self.newErrorAt(node.value, errUnknownLifetime)
     elif value.containsFrame(self.cellInfos):
       self.newErrorAt(node.value, errReturnLocalPointer)
   else:
+    # Scalar results keep their hidden provenance so a caller cannot launder a
+    # frame-derived offset through a helper that returns an int.
     self.currentSummary.result.add value
 
 proc analyzeBranch(self: LifetimeAnalyzer, node: Branch, env: Env) =
@@ -1173,8 +1187,14 @@ proc computeFunctionSummary(self: LifetimeAnalyzer, id: FuncId,
   self.analyzeBlock(info.decl.body, env)
 
   var summary = self.currentSummary
-  summary.invalidResult = summary.result.unknown or
-    summary.result.containsFrame(self.cellInfos)
+  let retType =
+    if info.decl.mut: newMutableType(info.decl.returnType)
+    else: info.decl.returnType
+  # Scalar results can carry a hidden frame-derived offset.  They are not an
+  # escape by themselves, so keep them available for call-site substitution.
+  # Only reference results make the summary invalid.
+  summary.invalidResult = isReferenceType(retType) and
+    (summary.result.unknown or summary.result.containsFrame(self.cellInfos))
   self.functions[id].summary = summary
 
   self.currentFunc = savedFunc

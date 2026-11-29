@@ -104,12 +104,43 @@ int* f():
 The nested function captures the frame cell of `x`. Its summary records the
 captured cell, and the outer return still sees a frame-owned value.
 
+<a id="TRG-errReturnLocalPointer-launder"></a>
+### TRG-errReturnLocalPointer-launder
+
+<!-- expect-errors: errReturnLocalPointer -->
+```kovy
+int* launder(int* base):
+  int mut local = 99
+  int diff = addr local - base
+  return base + diff
+```
+
+Pointer subtraction keeps the provenance of both operands. The `int diff`
+carries the frame cell of `local`, so adding it back to `base` reconstructs a
+pointer into the frame of `launder`.
+
+<a id="TRG-errReturnLocalPointer-launder-helper"></a>
+### TRG-errReturnLocalPointer-launder-helper
+
+<!-- expect-errors: errReturnLocalPointer -->
+```kovy
+int offset(int* base):
+  int mut local = 99
+  return addr local - base
+int* f(int* base):
+  return base + offset(base)
+```
+
+Scalar function results keep their hidden provenance through the call summary,
+so returning the reconstructed pointer is still rejected.
+
 ## Near misses
 
 - Returning the address of a global is accepted; the cell is global-owned.
 - Returning a pointer parameter is accepted when the caller keeps ownership.
 - Returning a scalar read through a pointer is not a reference and is never a
-  lifetime error.
+  lifetime error by itself. If it is later added to a pointer and that pointer
+  escapes, the frame provenance is still reported.
 - Returning a value with unknown provenance is
   [ERR-errUnknownLifetime](errUnknownLifetime.md#ERR-errUnknownLifetime), not
   this diagnostic.

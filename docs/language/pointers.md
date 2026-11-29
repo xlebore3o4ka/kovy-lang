@@ -267,6 +267,20 @@ helper that only writes through its argument stays accepted while a local
 argument passed to a storing helper is rejected. Function values use may-call
 sets; an unknown target falls back to every function with a matching signature.
 
+Arithmetic keeps the provenance of both operands, including pointer
+differences. An `int` that came from subtracting a frame pointer is not a safe
+laundering tool: if it is added back to a pointer and that pointer escapes, the
+analysis still reports the frame escape. Scalar function results keep the same
+hidden provenance through their summaries.
+
+<!-- expect-errors: errReturnLocalPointer -->
+```kovy
+int* launder(int* base):
+  int mut local = 99
+  int diff = addr local - base
+  return base + diff
+```
+
 The analysis is conservative, not complete. It does not prove that two distinct
 allocations are different, and unknown provenance is an error. It is not a
 borrow checker and does not add region annotations or explicit lifetimes.

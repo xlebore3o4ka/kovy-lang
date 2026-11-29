@@ -82,7 +82,12 @@ nimble test --hints:off --warnings:off
 | an unknown dispatcher rejects a local argument | `ERR-errArgLifetimeEscape` (`TRG-errArgLifetimeEscape-unknown-dispatcher`) |
 | returning the contents of an uninitialized pointer is rejected | `ERR-errUnknownLifetime` (`TRG-errUnknownLifetime-return`) |
 | reading an int through pointer arithmetic is not a lifetime error | `SEM-PTR-LIFETIME` near miss |
-| assigning an unknown scalar is not a lifetime error | `SEM-PTR-LIFETIME` near miss |
+| storing an unknown scalar into a global is rejected | `ERR-errUnknownLifetime` |
+| reading an unknown scalar into a local is accepted | `SEM-PTR-LIFETIME` near miss |
+| pointer difference cannot launder a local address | `ERR-errReturnLocalPointer` (`TRG-errReturnLocalPointer-launder`) |
+| a helper returning a frame-derived offset cannot launder it | `ERR-errReturnLocalPointer` (`TRG-errReturnLocalPointer-launder-helper`) |
+| stashing a frame-derived offset in a global is rejected | `ERR-errStoreLocalPointer` (`TRG-errStoreLocalPointer-offset`) |
+| pointer difference of caller pointers is accepted | `SEM-PTR-LIFETIME` near miss |
 
 <a id="REF-TEST-MAP-PTR"></a>
 ## `tests/tPtr.nim`
@@ -120,6 +125,7 @@ nimble test --hints:off --warnings:off
 | pointer arithmetic keeps write permission from a mutable pointer | `SEM-PTR-ARITHMETIC`, `SEM-MUT-WRITE` |
 | pointer arithmetic from an immutable pointer cannot write | `ERR-errImmutableAssignment`, `SEM-PTR-ARITHMETIC` |
 | pointer difference is not writable | `ERR-errDerefNonPointer`, `SEM-PTR-ARITHMETIC` |
+| addr as a binary operand is parenthesized | `SYN-PTR-ADDR`, `INT-NIMGEN-NAMES` |
 | addr becomes writable only through a mutable symbol | `SYN-PTR-ADDR`, `SEM-MUT-PTR` |
 | immutable symbol holding an address cannot write | `ERR-errImmutableAssignment`, `SEM-PTR-DEREF-GRANT` |
 | direct addr dereference cannot write | `ERR-errImmutableAssignment`, `SEM-PTR-DEREF-GRANT` |

@@ -49,10 +49,10 @@ locale entry but no call to `newError` anywhere in `src/`.
 | `errOverloadByReturnType` | sema | emitted | 4 | `Cannot overload @q0 by return type only` | [page](../errors/errOverloadByReturnType.md#ERR-errOverloadByReturnType) |
 | `errRedeclaration` | parser, sema | emitted | 7 | `Redeclaring the @q0 symbol` | [page](../errors/errRedeclaration.md#ERR-errRedeclaration) |
 | `errReturnDanglingMutable` | sema | emitted | 3 | `Cannot return mutable symbol @q0: its lifetime does not exceed the function scope` | [page](../errors/errReturnDanglingMutable.md#ERR-errReturnDanglingMutable) |
-| `errReturnLocalPointer` | lifetime | emitted | 5 | `Cannot return a reference to memory that does not outlive the function` | [page](../errors/errReturnLocalPointer.md#ERR-errReturnLocalPointer) |
+| `errReturnLocalPointer` | lifetime | emitted | 7 | `Cannot return a reference to memory that does not outlive the function` | [page](../errors/errReturnLocalPointer.md#ERR-errReturnLocalPointer) |
 | `errReturnValueExpected` | sema | emitted | 3 | `Expected return value of type @c0` | [page](../errors/errReturnValueExpected.md#ERR-errReturnValueExpected) |
 | `errStatementExpected` | parser | emitted | 4 | `@0 is not a statement` | [page](../errors/errStatementExpected.md#ERR-errStatementExpected) |
-| `errStoreLocalPointer` | lifetime | emitted | 2 | `Cannot store a reference to memory that does not outlive the destination` | [page](../errors/errStoreLocalPointer.md#ERR-errStoreLocalPointer) |
+| `errStoreLocalPointer` | lifetime | emitted | 3 | `Cannot store a reference to memory that does not outlive the destination` | [page](../errors/errStoreLocalPointer.md#ERR-errStoreLocalPointer) |
 | `errSyntax` | parser | emitted | 8 | `Syntax error, expected @0, got @1` | [page](../errors/errSyntax.md#ERR-errSyntax) |
 | `errTypeSyntax` | parser | emitted | 4 | `Syntax error for a type` | [page](../errors/errTypeSyntax.md#ERR-errTypeSyntax) |
 | `errUnaryMismatch` | sema | emitted | 4 | `Unary type mismatch for @0 with type @1` | [page](../errors/errUnaryMismatch.md#ERR-errUnaryMismatch) |

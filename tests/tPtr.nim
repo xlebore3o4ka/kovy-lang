@@ -298,6 +298,15 @@ int f(int* mut a, int* mut b):
 """)
     check kinds(a) == @[errDerefNonPointer]
 
+  test "addr as a binary operand is parenthesized":
+    let a = analyze("""
+int distance(int* base):
+  int mut local = 1
+  return addr local - base
+""")
+    check a.errors.len == 0
+    check "(addr (local)) - base" in a.generated
+
   test "addr becomes writable only through a mutable symbol":
     let a = analyze("""
 int mut x = 1
