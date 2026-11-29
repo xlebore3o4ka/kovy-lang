@@ -198,8 +198,10 @@ def _format_diagnostic(view, diagnostic, narrow=False):
         lines.append("  V " + " " * max(0, column - 1) + marker)
     lines.append(message)
     if addinfo:
-        for addline in addinfo.splitlines():
-            lines.append("  " + addline)
+        # Indent the block once, like the terminal reporter, so the addinfo's
+        # own continuation indentation stays relative instead of being
+        # doubled line by line.
+        lines.extend(("  " + addinfo).splitlines())
     return "\n".join(lines)
 
 

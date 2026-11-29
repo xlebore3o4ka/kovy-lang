@@ -31,5 +31,7 @@ contexts:
       scope: markup.quote.kovy-diagnostics
     - match: '^(No Kovy diagnostic|Move the caret|F4 /|Docs:).*$'
       scope: comment.kovy-diagnostics
-    - match: '^  \S.*$'
+    # Message and addinfo lines are indented by two spaces; addinfo can nest
+    # deeper, so treat any indented non-gutter line as commentary.
+    - match: '^[ \t]{2,}\S.*$'
       scope: comment.kovy-diagnostics
