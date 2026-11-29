@@ -6,6 +6,8 @@ adds the small editor conveniences that are not part of LSP:
 
 * a separate scratch view with the details of the diagnostic under the caret,
   which uses a shorter layout when the tab is narrower than 80 columns;
+* a shortcut that opens the online error reference page for the diagnostic
+  under the caret;
 * smart Enter, which adds one indentation level after a block-opening ``:``;
 * a guard for the block-comment shortcut, because Kovy only has ``--`` line
   comments.
@@ -20,6 +22,7 @@ keybindings simply do nothing until a language server session is attached.
 import os
 import re
 import shutil
+import webbrowser
 
 import sublime
 import sublime_plugin
@@ -27,6 +30,7 @@ import sublime_plugin
 
 DETAIL_SYNTAX = "Packages/Kovy/Kovy Diagnostics.sublime-syntax"
 SETTINGS_FILE = "Kovy.sublime-settings"
+DOCS_BASE_URL = "https://xlebore3o4ka.github.io/kovy-lang"
 
 # view id -> list of (LSP Diagnostic, sublime.Region)
 _DIAGNOSTICS = {}
@@ -120,6 +124,44 @@ def _diagnostic_under_point(view, point):
         if region.begin() <= point <= region.end():
             selected.append(diagnostic)
     return selected
+
+
+def _diagnostics_under_caret(view):
+    selection = view.sel()
+    point = selection[0].b if selection else 0
+    return _diagnostic_under_point(view, point)
+
+
+def _diagnostic_kind(diagnostic):
+    data = _diagnostic_data(diagnostic)
+    kind = data.get("kind") or diagnostic.get("code") or ""
+    return str(kind).strip()
+
+
+def _docs_base_url(view):
+    value = _setting(view, "kovy_docs_url", DOCS_BASE_URL)
+    value = str(value or DOCS_BASE_URL).strip() or DOCS_BASE_URL
+    return value.rstrip("/")
+
+
+def _error_docs_url(view, kind):
+    """Return the online reference page for ``kind``.
+
+    Every declared ErrorKind has a page at ``errors/<kind>.html`` in the docs
+    site.  Unknown or missing kinds fall back to the error catalogue, so the
+    shortcut always opens something useful.
+    """
+    base = _docs_base_url(view)
+    if re.match(r"^err[A-Za-z0-9_]+$", kind or ""):
+        return "%s/errors/%s.html#ERR-%s" % (base, kind, kind)
+    return "%s/errors/index.html" % base
+
+
+def _open_external_url(url):
+    try:
+        sublime.run_command("open_url", {"url": url})
+    except Exception:
+        webbrowser.open(url, new=2)
 
 
 def _format_diagnostic(view, diagnostic, narrow=False):
@@ -272,9 +314,7 @@ def _render_details(window, source_view, detail, narrow=None):
     ``narrow`` is passed explicitly when the width has just been measured, so
     the layout decision and the rendered text cannot disagree.
     """
-    selection = source_view.sel()
-    point = selection[0].b if selection else 0
-    diagnostics = _diagnostic_under_point(source_view, point)
+    diagnostics = _diagnostics_under_caret(source_view)
     if narrow is None:
         narrow = _is_narrow(detail)
     text = _format_diagnostics(source_view, diagnostics, narrow)
@@ -433,6 +473,43 @@ class KovyShowDetailsCommand(sublime_plugin.TextCommand):
             return
 
         _update_details_for_view(self.view, force_show=True)
+
+
+class KovyOpenErrorDocsCommand(sublime_plugin.TextCommand):
+    """Open the reference page for the diagnostic under the caret."""
+
+    def run(self, edit):
+        window = self.view.window()
+        if window is None:
+            return
+
+        view = self.view
+        if view.settings().get("kovy_diagnostics_view"):
+            # The caret is in the read-only diagnostics tab, which mirrors the
+            # diagnostic at the source view's caret.  Use that source view so
+            # the shortcut works from either tab.
+            source_id = _DETAIL_SOURCES.get(window.id())
+            source = (
+                sublime.View(source_id) if source_id is not None else None
+            )
+            if source is None or not source.is_valid():
+                sublime.status_message(
+                    "Kovy: the source view for this diagnostics tab is gone"
+                )
+                return
+            view = source
+
+        diagnostics = _diagnostics_under_caret(view)
+        if not diagnostics:
+            sublime.status_message("Kovy: no diagnostic under the caret")
+            return
+
+        kind = _diagnostic_kind(diagnostics[0])
+        _open_external_url(_error_docs_url(view, kind))
+        if kind:
+            sublime.status_message("Kovy: opened the docs for " + kind)
+        else:
+            sublime.status_message("Kovy: opened the error documentation")
 
 
 class KovyEnterCommand(sublime_plugin.TextCommand):

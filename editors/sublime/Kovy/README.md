@@ -1,7 +1,8 @@
 # Kovy for Sublime Text
 
 This package provides Kovy syntax highlighting, the docs-matching color
-schemes, smart indentation, and a separate diagnostic details tab. Diagnostics
+schemes, smart indentation, a separate diagnostic details tab, and a shortcut
+to the online error reference. Diagnostics
 are delivered by the [LSP package](https://lsp.sublimetext.io/) through the Kovy
 language server in `editors/lsp/kovy_lsp.py`, so error squiggles, gutter marks,
 hover text, and diagnostic navigation all use the same language-server session.
@@ -105,9 +106,17 @@ For a source checkout, the fourth rule finds `./bin/kovy` automatically.  Set
 | Command Palette entry | Key | Action |
 |---|---|---|
 | `Kovy: Show Diagnostic Details` | `Ctrl+Alt+K` (`Cmd+Alt+K`) | Open/focus the details tab; press again inside the tab to close it |
+| `Kovy: Open Error Documentation` | `Ctrl+Alt+G` (`Cmd+Alt+G`) | Open the online error reference page for the diagnostic under the caret |
 | `Kovy: Next Diagnostic` | `F4` | Jump to the next error |
 | `Kovy: Previous Diagnostic` | `Shift+F4` | Jump to the previous error |
 | `Kovy: Restart Language Server` | | Restart the Kovy server |
+
+`Kovy: Open Error Documentation` maps the diagnostic kind to its page in the
+online error reference, for example `errArrayTypeRequired` opens
+`errors/errArrayTypeRequired.html`.  If there is no diagnostic under the
+caret, it reports that instead of opening a page.  The shortcut also works
+while the details tab is focused.  Set `kovy_docs_url` to point at a local or
+forked documentation site.
 
 The details tab shows the diagnostic under the caret using the compiler's
 own layout:
@@ -183,6 +192,7 @@ default dark color scheme.
 | `kovy_lsp_server` | `""` | Path to `kovy_lsp.py`; empty uses `editors/lsp/kovy_lsp.py` in this checkout |
 | `kovy_executable` | `""` | Compiler path; empty lets the server auto-detect `bin/kovy` |
 | `kovy_details_mode` | `"manual"` | `"manual"` (open with the shortcut), `"auto"` (open when the caret enters a diagnostic and keep the tab open), or `"off"` |
+| `kovy_docs_url` | `"https://xlebore3o4ka.github.io/kovy-lang"` | Base URL of the online documentation used by `Kovy: Open Error Documentation`; change it for a local build or a fork |
 | `kovy_smart_enter` | `true` | Add one indentation level after a block-opening `:` |
 
 ### Language-server settings

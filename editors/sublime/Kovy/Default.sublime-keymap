@@ -29,6 +29,22 @@
     ]
   },
 
+  // Open the online error reference for the diagnostic under the caret.
+  {
+    "keys": ["primary+alt+g"],
+    "command": "kovy_open_error_docs",
+    "context": [
+      { "key": "selector", "operator": "equal", "operand": "source.kovy" }
+    ]
+  },
+  {
+    "keys": ["primary+alt+g"],
+    "command": "kovy_open_error_docs",
+    "context": [
+      { "key": "selector", "operator": "equal", "operand": "text.kovy-diagnostics" }
+    ]
+  },
+
   // LSP diagnostic navigation.
   {
     "keys": ["f4"],

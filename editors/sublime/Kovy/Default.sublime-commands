@@ -4,6 +4,10 @@
     "command": "kovy_show_details"
   },
   {
+    "caption": "Kovy: Open Error Documentation",
+    "command": "kovy_open_error_docs"
+  },
+  {
     "caption": "Kovy: Next Diagnostic",
     "command": "lsp_next_diagnostic"
   },

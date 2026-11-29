@@ -42,5 +42,6 @@
   "kovy_executable": "",
 
   "kovy_details_mode": "manual",
+  "kovy_docs_url": "https://xlebore3o4ka.github.io/kovy-lang",
   "kovy_smart_enter": true
 }
