@@ -20,12 +20,20 @@ never raises for ordinary source errors.
 | `currentScope` | current lexical scope |
 | `symbolScopeStack` | per-name stack of scopes containing that name |
 | `contextScopeStack` | branch/loop/function contexts |
-| `overloadTable` | global overloads by name |
+| `overloadTable` | global overloads by name, seeded with built-ins |
 | `forwardOrder` | forwards in declaration order for `finalize` |
 | `nextOverloadId` | generated global function id counter, starts at 1 |
 
-A `Sym` stores its token, `symbolType`, and `scopeDepth`. A `Scope` stores a
-depth, a symbol table, and either a parent or the global flag.
+A `Sym` stores its token, `symbolType`, `scopeDepth`, and `builtinId`. An
+`Overload` stores its signature, declaration, definition state, `overloadId`,
+and `builtinId`. A `Scope` stores a depth, a symbol table, and either a parent
+or the global flag.
+
+`newSema` calls `registerBuiltins`, which turns each entry of the registry in
+`src/builtins.nim` into a synthetic bodyless `FuncDecl`, a global `Overload`,
+and, for the first overload of a name, a global `Sym`. Built-in overloads have
+`overloadId = 0` and do not increment `nextOverloadId`, so user function
+mangling is unchanged.
 
 ## Scope operations
 
@@ -97,15 +105,17 @@ A symbol first checks `symbolExists`. If absent, it emits
 
 If the innermost symbol is global and has function type, `getGlobalOverloads`
 returns the overload table entry. One overload resolves directly and sets
-`resolvedOverloadId`; more than one emits
-`errAmbiguousFunctionReference`. A non-overloaded symbol returns its stored
-type.
+`resolvedOverloadId` and `resolvedBuiltin` (`0` for a user function); more than
+one emits `errAmbiguousFunctionReference`. A non-overloaded symbol returns its
+stored type.
 
 `visitExpected` is used for initializers, array elements, return values, and
 call arguments. If the node is a symbol and the expected type (after stripping
 mutable) is a function type, it searches global overloads for an exact
 `sameType` match. A miss falls back to ordinary `visit`, which can emit the
-ambiguous-reference error.
+ambiguous-reference error. A match also sets `resolvedBuiltin` when the chosen
+overload is a built-in, so a first-class built-in can be emitted without an
+overload id.
 
 <a id="INT-SEMA-BINARY"></a>
 ### Binary checks
@@ -149,6 +159,11 @@ If the callee is a symbol with more than one global overload,
    `errNoMatchingOverload`.
 6. The diagnostic argument list uses `diagnosticTypeStr` for actual types and
    `overloadList` for candidates or all overloads.
+
+A resolved call records both `resolvedOverloadId` and `resolvedBuiltin` on the
+`Call` and on its callee symbol. Built-in overloads in `overloadList` are
+rendered as `built-in <signature>` instead of printing the synthetic file id
+`0`.
 
 Otherwise the generic path visits the callee, strips a mutable wrapper, checks
 that the base is `typeFunc`, checks arity, and visits each argument with the
@@ -218,6 +233,13 @@ rather than selected by a parameter type.
 - A global function name colliding with a non-function is
   `errRedeclaration`; only a function/function collision reaches the
   function-specific checks.
+- A built-in is a global function symbol, so a user overload with a different
+  signature is accepted. A same-signature user function reaches the duplicate
+  definition path; a global variable with a built-in name is
+  `errFuncRedefinition` because the built-in has no real source location for
+  the redeclaration addinfo.
+- A local variable or parameter may shadow a built-in name; `getGlobalOverloads`
+  only consults the innermost scope.
 - `findOverload` uses `sameParams`, which compares parameter types only.
 - A duplicate bodyless declaration with the same return type is
   `errFuncRedefinition`; different return type is
@@ -254,6 +276,8 @@ before pushing the body scope.
 ## Implementation
 
 - `src/visitors/sema.nim`: all semantic logic
+- `src/builtins.nim`: built-in registry seeded into the global environment
 - `tests/tSema.nim`, `tests/tFunc.nim`, `tests/tPtr.nim`: executable checks
+- `tests/tBuiltins.nim`: built-in resolution, overloads, and first-class values
 - Language rules: [KOVY-SCOPES](../language/scopes.md#KOVY-SCOPES),
   [KOVY-CONTROL-FLOW](../language/control-flow.md#KOVY-CONTROL-FLOW)

@@ -41,8 +41,8 @@ For every character in a source name, `encChar` produces:
 1. Computes `identKey`, which removes underscores and lowercases every
    character after the first.
 2. If that key equals one of `kovyRuntime`, `kovyAlloca`,
-   `kovyAllocaZeroed`, `kovyArrayLit`, or `syskovy`, prefixes the encoded name
-   with one literal `z`.
+   `kovyAllocaZeroed`, `kovyArrayLit`, `syskovy`, or any runtime procedure in
+   the built-in registry, prefixes the encoded name with one literal `z`.
 3. If the resulting encoded name is a Nim keyword, wraps it in backticks.
 
 The runtime prefix cannot collide with normal encoding: an input `z` always
@@ -56,7 +56,9 @@ encodeIdent(sourceName) & "za" & overloadId
 
 The id starts at 1. Nested functions have id 0 and use `normSym` instead.
 Function values and direct calls use the mangled name when
-`resolvedOverloadId > 0`.
+`resolvedOverloadId > 0`. A built-in overload keeps `overloadId = 0` but sets
+`resolvedBuiltin` to its 1-based registry id; that field selects
+`kovyRuntime.<runtime>` instead of a mangled user name.
 
 ## Declarations and functions
 
@@ -107,6 +109,14 @@ ASTs but is not a pretty-printer; exact whitespace is an implementation detail.
 A direct call to a resolved global overload prints the mangled callee name.
 Otherwise it prints the callee expression. Arguments are comma-separated in
 source order. Calls are always emitted with parentheses.
+
+A resolved built-in ignores the ordinary callee path and emits
+`kovyRuntime.<runtime>`, for example `kovyRuntime.kovyPrintlnInt(1)`. A
+first-class built-in is emitted through the same `Symbol` path, so
+`void(int) f = println` produces a direct reference to
+`kovyRuntime.kovyPrintlnInt`. Each overload has a unique runtime name in
+`src/builtins.nim`; this is why the two `println` overloads map to different
+Nim procedures rather than one Nim overload set.
 
 `#p()` is parsed as `#(p())`, so code generation follows that AST. To call a
 function pointer, the source must write `(#p)()`, which emits `(p)[]()`.
@@ -211,6 +221,7 @@ collide with runtime or module names are prefixed with `z`. Examples from
 | `kovyruntime` | `zkovyruntime` |
 | `kovyalloca` | `zkovyalloca` |
 | `kovyarraylit` | `zkovyarraylit` |
+| `kovyprintlnint` | `zkovyprintlnint` |
 | `syskovy` | `zsyskovy` |
 
 The comparison is case-insensitive after the first character and ignores
@@ -220,4 +231,6 @@ underscores, matching Nim identifier rules.
 
 - `src/visitors/nimgen.nim`: all emission
 - `src/syskovy.nim`: runtime helpers
+- `src/builtins.nim`: built-in registry used for resolved names
 - `tests/tFunc.nim`, `tests/tPtr.nim`: generated-source assertions
+- `tests/tBuiltins.nim`: built-in lowering and first-class references

@@ -5,8 +5,10 @@
 
 <a id="INT-RUNTIME"></a>
 `src/syskovy.nim` is imported by generated Nim as `kovyRuntime`. It supplies
-pointer arithmetic, stack allocation, and the array-literal macro. There is no
-Kovy-visible standard library.
+pointer arithmetic, stack allocation, the array-literal macro, and the runtime
+implementations of built-in functions. The only Kovy-visible predefined
+functions are the built-ins documented in
+[KOVY-BUILTINS](../language/builtins.md#KOVY-BUILTINS).
 
 ## Pointer arithmetic
 
@@ -105,6 +107,24 @@ pointer to zero-sized storage. The generated `array[0, T]` has the usual Nim
 zero-length-array representation; the pointer is not guaranteed to be
 dereferenceable.
 
+## Built-in functions
+
+<a id="INT-RUNTIME-BUILTINS"></a>
+### Built-in functions
+
+The runtime procedures are referenced directly by generated code, so each name
+must be unique. The registry in `src/builtins.nim` is the source of truth.
+
+| Runtime procedure | Signature | Behavior |
+|---|---|---|
+| `kovyPrintlnInt` | `proc (value: int)` | `echo value` |
+| `kovyPrintlnBool` | `proc (value: bool)` | `echo value` |
+| `kovyAssert` | `proc (cond: bool)` | On false, writes `assertion failed` to standard error and calls `quit(1)`. |
+
+`println` writes to standard output. `assert(false)` is the only built-in that
+terminates the process; it does not raise a Nim exception. See
+[KOVY-BUILTINS](../language/builtins.md#SEM-BUILTINS-REGISTRY).
+
 ## Import exclusions
 
 <a id="INT-RUNTIME-IMPORT"></a>
@@ -130,7 +150,8 @@ prefixed by `normSym`; see
 <a id="INT-RUNTIME-LIMITS"></a>
 - No heap allocation, `free`, reference counting API, or garbage collector
   control is exposed to Kovy.
-- No runtime error mechanism, panic, bounds check, or null check exists.
+- Apart from `assert(false)`, no runtime error mechanism, panic, bounds check,
+  or null check exists.
 - Stack exhaustion from large or repeated alloca is not detected by Kovy.
 - Alloca in a loop is rejected by sema, but this is a source rule, not a
   runtime guarantee.
@@ -140,6 +161,7 @@ prefixed by `normSym`; see
 ## Implementation
 
 - `src/syskovy.nim`: all helpers
+- `src/builtins.nim`: built-in signatures and runtime names
 - [INT-NIMGEN-MEMORY](nimgen.md#INT-NIMGEN-MEMORY): how helpers are called
 - [SEM-PTR-ALLOC-MEMORY](../language/pointers.md#SEM-PTR-ALLOC-MEMORY):
   user-facing allocation behaviour

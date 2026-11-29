@@ -16,6 +16,7 @@ link to it without depending on heading text or line numbers.
 - [Types](language/types.md#KOVY-TYPES)
 - [Expressions](language/expressions.md#KOVY-EXPRESSIONS)
 - [Functions and overloads](language/functions.md#KOVY-FUNCTIONS)
+- [Built-in functions](language/builtins.md#KOVY-BUILTINS)
 - [Pointers](language/pointers.md#KOVY-POINTERS)
 - [Arrays](language/arrays.md#KOVY-ARRAYS)
 - [Error catalogue](errors/index.md#KOVY-ERRORS-INDEX)

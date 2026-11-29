@@ -48,6 +48,32 @@ nimble test --hints:off --warnings:off
 | void functions can be stored in function values | `SEM-FUNC-VALUES` |
 | function values can return void functions | `SEM-FUNC-VALUES`, `SYN-EXPR-CALL` |
 
+<a id="REF-TEST-MAP-BUILTINS"></a>
+## `tests/tBuiltins.nim`
+
+| Test | Covers |
+|---|---|
+| defines the expected functions | `SEM-BUILTINS-REGISTRY`, `INT-RUNTIME-BUILTINS` |
+| runtime names are recognisable | `INT-NIMGEN-NAMES` |
+| out-of-range ids are rejected | `SEM-BUILTINS-REGISTRY` |
+| println resolves by argument type | `SEM-BUILTINS-REGISTRY`, `INT-NIMGEN-CALLS` |
+| a bool expression selects the bool overload | `SEM-OVL-RESOLUTION`, `SEM-BUILTINS-REGISTRY` |
+| assert lowers to the runtime | `SEM-BUILTINS-REGISTRY`, `INT-NIMGEN-CALLS` |
+| no matching builtin reports existing overload diagnostics | `ERR-errNoMatchingOverload`, `INT-SEMA-CALLS` |
+| too many arguments report the overload set | `ERR-errNoMatchingOverload`, `INT-SEMA-CALLS` |
+| a wrong assert argument is an argument mismatch | `ERR-errArgMismatch` |
+| wrong arity for assert uses the callable path | `ERR-errWrongArity` |
+| builtin names cannot be global variables | `SEM-BUILTINS-ENV`, `ERR-errFuncRedefinition` |
+| user overloads with another signature are allowed | `SEM-BUILTINS-ENV`, `SEM-OVL-SIGNATURE` |
+| local variables may shadow a builtin | `SEM-BUILTINS-ENV` |
+| builtins do not consume user overload ids | `SEM-BUILTINS-ENV`, `INT-NIMGEN-NAMES` |
+| a user name matching a runtime name is escaped | `INT-NIMGEN-NAMES` |
+| a builtin can be stored in a function value | `SEM-BUILTINS-VALUES`, `INT-NIMGEN-CALLS` |
+| the right overload is selected by the expected type | `SEM-BUILTINS-VALUES`, `SEM-OVL-REFERENCES` |
+| first-class builtins are lifetime-neutral | `SEM-BUILTINS-LIFETIME` |
+| println and assert run | `SEM-BUILTINS-REGISTRY`, `INT-RUNTIME-BUILTINS` |
+| assert(false) writes to stderr and exits with 1 | `SEM-BUILTINS-REGISTRY`, `INT-RUNTIME-BUILTINS` |
+
 <a id="REF-TEST-MAP-LIFETIME"></a>
 ## `tests/tLifetime.nim`
 

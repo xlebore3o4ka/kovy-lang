@@ -1,4 +1,4 @@
-import ../[ast, types]
+import ../[ast, types, builtins]
 import ../parser/tokens
 import ../errors
 import std/[os, strutils]
@@ -58,6 +58,11 @@ proc isReservedName(enc: string): bool =
   for name in reservedNames:
     if identKey(name) == key:
       return true
+  # Built-in runtime procedures are referenced directly through kovyRuntime,
+  # so a user identifier with the same Nim spelling must be escaped too.
+  for id in 1 .. builtinCount():
+    if identKey(builtinRuntime(id)) == key:
+      return true
 
 proc encChar(c: char): string =
   case c
@@ -102,13 +107,17 @@ proc visit*(self: Nimgen, node: Bool): string =
   emit node.value
 
 proc visit*(self: Nimgen, node: Symbol): string =
-  if node.resolvedOverloadId > 0:
+  if node.resolvedBuiltin != 0:
+    emit "kovyRuntime.", builtinRuntime(node.resolvedBuiltin)
+  elif node.resolvedOverloadId > 0:
     emit mangleFuncName(node.token.lexeme, node.resolvedOverloadId)
   else:
     emit normSym(node.token.lexeme)
 
 proc visit*(self: Nimgen, node: Call): string =
-  if node.resolvedOverloadId > 0 and node.value.kind == nkSymbol:
+  if node.resolvedBuiltin != 0:
+    emit "kovyRuntime.", builtinRuntime(node.resolvedBuiltin)
+  elif node.resolvedOverloadId > 0 and node.value.kind == nkSymbol:
     emit mangleFuncName(Symbol(node.value).token.lexeme,
       node.resolvedOverloadId)
   else:

@@ -52,6 +52,7 @@ type
     stmts*: seq[Stmt]
   Symbol* = ref object of Expr
     resolvedOverloadId*: int  # 0 = not a reference to a global function
+    resolvedBuiltin*: int     # 0 = not a built-in, otherwise a 1-based id
   ExprStmt* = ref object of Stmt
     expr*: Expr
   Decl* = ref object of Stmt
@@ -80,6 +81,7 @@ type
     value*: Expr
     arguments*: seq[Expr]
     resolvedOverloadId*: int  # 0 = resolved without an overload set
+    resolvedBuiltin*: int     # 0 = not a built-in, otherwise a 1-based id
     isVoidCall*: bool         # sema result: the callee returns void
   Alloc* = ref object of Expr
     count*: Expr

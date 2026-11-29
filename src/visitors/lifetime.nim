@@ -11,7 +11,7 @@
 
 import std/[algorithm, hashes, sets, tables]
 
-import ../[ast, errors, types]
+import ../[ast, errors, types, builtins]
 import ../parser/tokens
 
 type
@@ -99,6 +99,7 @@ type
     decl*: FuncDecl
     parent*: FuncId
     isGlobal*: bool
+    builtinId*: int  # 0 = user function
     ## Cells captured from enclosing frames.  They make a closure a reference
     ## value whose lifetime must be checked like a pointer.
     captures*: HashSet[CellId]
@@ -111,6 +112,7 @@ type
     functions*: Table[FuncId, FunctionInfo]
     byOverload*: Table[int, FuncId]
     byNode*: Table[pointer, FuncId]
+    builtinFuncs*: Table[int, FuncId]
     globalVarInfos*: Table[string, VarInfo]
     globalVarOrder*: seq[string]
     globalFuncs*: Table[string, seq[FuncId]]
@@ -669,33 +671,52 @@ proc assignCells(self: LifetimeAnalyzer, stmt: Stmt, funcId: FuncId) =
   else:
     discard
 
+proc seedBuiltins(self: LifetimeAnalyzer) =
+  # Built-ins live outside the AST.  Seed them with their fixed, empty summary
+  # so first-class references and calls through function values participate in
+  # the may-call sets without being summarized or checked.
+  for builtinId in 1 .. builtinCount():
+    let spec = builtinAt(builtinId)
+    let id = self.nextFunc
+    inc self.nextFunc
+    let decl = builtinDecl(spec)
+    self.functions[id] = FunctionInfo(id: id, decl: decl, parent: 0,
+      isGlobal: true, builtinId: builtinId,
+      captures: initHashSet[CellId](),
+      summary: newSummary(decl.arguments.len))
+    self.builtinFuncs[builtinId] = id
+    self.globalFuncs.mgetOrPut(spec.name, @[]).add id
+
 proc prepare(self: LifetimeAnalyzer, tree: Stmt) =
   self.collectFunctions(tree, 0, true)
   self.assignCells(tree, 0)
 
-  if tree.kind != nkBlock:
-    return
-  for stmt in Block(tree).stmts:
-    case stmt.kind
-    of nkDecl:
-      let decl = Decl(stmt)
-      for entry in decl.declEntries:
-        let typ = if decl.mut: newMutableType(decl.typ) else: decl.typ
-        let loc = self.getVarCell(decl, entry.name)
-        self.globalVarInfos[entry.name] = VarInfo(typ: typ, loc: loc)
-        self.globalVarOrder.add entry.name
-    of nkFuncDecl:
-      let key = cast[pointer](stmt)
-      if key in self.byNode:
-        let id = self.byNode[key]
-        if self.functions[id].isGlobal:
-          self.globalFuncs.mgetOrPut(stmt.token.lexeme, @[]).add id
-    else:
-      discard
+  if tree.kind == nkBlock:
+    for stmt in Block(tree).stmts:
+      case stmt.kind
+      of nkDecl:
+        let decl = Decl(stmt)
+        for entry in decl.declEntries:
+          let typ = if decl.mut: newMutableType(decl.typ) else: decl.typ
+          let loc = self.getVarCell(decl, entry.name)
+          self.globalVarInfos[entry.name] = VarInfo(typ: typ, loc: loc)
+          self.globalVarOrder.add entry.name
+      of nkFuncDecl:
+        let key = cast[pointer](stmt)
+        if key in self.byNode:
+          let id = self.byNode[key]
+          if self.functions[id].isGlobal:
+            self.globalFuncs.mgetOrPut(stmt.token.lexeme, @[]).add id
+      else:
+        discard
+
+  # Built-ins are seeded after the source globals so an unresolved fallback
+  # through `globalFuncs` prefers a user function when a name has both.
+  self.seedBuiltins()
 
 proc globalIds(self: LifetimeAnalyzer): seq[FuncId] =
   for id, info in self.functions:
-    if info.isGlobal:
+    if info.isGlobal and info.builtinId == 0:
       result.add id
   result.sort()
 
@@ -883,6 +904,8 @@ proc lvalueCells(self: LifetimeAnalyzer, env: Env, expr: Expr): Value =
 # Expressions
 
 proc taintSymbol(self: LifetimeAnalyzer, env: Env, sym: Symbol): Value =
+  if sym.resolvedBuiltin != 0 and sym.resolvedBuiltin in self.builtinFuncs:
+    return self.functionValue(self.builtinFuncs[sym.resolvedBuiltin])
   if sym.resolvedOverloadId != 0 and sym.resolvedOverloadId in self.byOverload:
     return self.functionValue(self.byOverload[sym.resolvedOverloadId])
 
@@ -986,7 +1009,9 @@ proc callEffects(self: LifetimeAnalyzer, env: Env, expr: Call): Value =
     argContents.add self.deref(env, value)
 
   var candidates = initHashSet[FuncId]()
-  if expr.resolvedOverloadId != 0 and expr.resolvedOverloadId in self.byOverload:
+  if expr.resolvedBuiltin != 0 and expr.resolvedBuiltin in self.builtinFuncs:
+    candidates.incl self.builtinFuncs[expr.resolvedBuiltin]
+  elif expr.resolvedOverloadId != 0 and expr.resolvedOverloadId in self.byOverload:
     candidates.incl self.byOverload[expr.resolvedOverloadId]
   else:
     for id in callee.funcs:
@@ -1269,6 +1294,7 @@ proc analyzeLifetimes*(tree: Stmt, errors: ErrorContext) =
     functions: initTable[FuncId, FunctionInfo](),
     byOverload: initTable[int, FuncId](),
     byNode: initTable[pointer, FuncId](),
+    builtinFuncs: initTable[int, FuncId](),
     globalVarInfos: initTable[string, VarInfo](),
     globalVarOrder: @[],
     globalFuncs: initTable[string, seq[FuncId]](),

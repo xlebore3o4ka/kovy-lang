@@ -93,6 +93,16 @@ implementation, including current quirks. Adding a semantic rule means adding a
 | `SEM-OVL-FORWARD` | forwards and overloads | [overloads](../language/overloads.md#SEM-OVL-FORWARD) |
 | `SEM-OVL-LIMITS` | overload limitations | [overloads](../language/overloads.md#SEM-OVL-LIMITS) |
 
+<a id="REF-SEMANTICS-BUILTINS"></a>
+## Built-in functions
+
+| ID | Rule | Page |
+|---|---|---|
+| `SEM-BUILTINS-REGISTRY` | built-in signatures and runtime procedures | [builtins](../language/builtins.md#SEM-BUILTINS-REGISTRY) |
+| `SEM-BUILTINS-ENV` | built-in names, overloading, and shadowing | [builtins](../language/builtins.md#SEM-BUILTINS-ENV) |
+| `SEM-BUILTINS-VALUES` | first-class built-in values | [builtins](../language/builtins.md#SEM-BUILTINS-VALUES) |
+| `SEM-BUILTINS-LIFETIME` | built-ins are lifetime-neutral | [builtins](../language/builtins.md#SEM-BUILTINS-LIFETIME) |
+
 <a id="REF-SEMANTICS-MUTABILITY"></a>
 ## Mutability
 

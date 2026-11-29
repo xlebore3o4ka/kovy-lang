@@ -3,6 +3,7 @@ import parser/[lexer, parser, tokens]
 import errors
 import ast
 import types
+import builtins
 import visitors/[sema, nimgen, lifetime]
 
 const
@@ -474,6 +475,17 @@ proc main() =
     if actual != snippet.expected:
       fail(snippet.where & ": expected [" & snippet.expected.join(", ") &
         "], got [" & actual.join(", ") & "]")
+
+  # Built-in registry coverage ---------------------------------------------
+  validateBuiltins()
+  let builtinPage = readText(DocsRoot / "language" / "builtins.md")
+  for id in 1 .. builtinCount():
+    let spec = builtinAt(id)
+    if "`" & spec.name & "`" notin builtinPage:
+      fail("builtins.md does not document built-in name '" & spec.name & "'")
+    if "`" & spec.runtime & "`" notin builtinPage:
+      fail("builtins.md does not document built-in runtime '" &
+        spec.runtime & "'")
 
   # Example program --------------------------------------------------------
   let example = readText("examples/rpn.kovy")

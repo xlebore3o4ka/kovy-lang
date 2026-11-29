@@ -1,4 +1,4 @@
-import ../[ast, types, errors]
+import ../[ast, types, errors, builtins]
 import ../parser/tokens
 import std/[editdistance, tables, strutils]
 
@@ -7,12 +7,14 @@ type
     token: Token
     symbolType: Type
     scopeDepth: Natural
+    builtinId: int  # 0 = user symbol
 
   Overload = ref object
     signature: Type
     decl: FuncDecl
     defined: bool
     overloadId: int
+    builtinId: int  # 0 = user overload
 
   Scope = ref object
     depth: Natural
@@ -45,12 +47,15 @@ type
     forwardOrder: seq[Overload]
     nextOverloadId: int
 
+proc registerBuiltins(self: Sema)
+
 proc newSema*(errors: ErrorContext, files: FileTracker = nil): Sema =
-  Sema(errors: errors,
+  result = Sema(errors: errors,
        files: files,
        currentScope: Scope(isGlobal: true, symbolTable: initTable[string, Sym](), depth: 0),
        overloadTable: initTable[string, seq[Overload]](),
        nextOverloadId: 1)
+  result.registerBuiltins()
 
 proc visit*(self: Sema, node: Expr): Type
 proc visit*(self: Sema, node: Stmt): bool
@@ -60,6 +65,22 @@ proc newSymbol(self: Sema, token: Token, typ: Type) =
   self.currentScope.symbolTable[token.lexeme] = Sym(token: token, symbolType: typ, 
     scopeDepth: self.currentScope.depth)
   self.symbolScopeStack.mgetOrPut(token.lexeme, @[]).add(self.currentScope)
+
+proc registerBuiltins(self: Sema) =
+  validateBuiltins()
+  for id in 1 .. builtinCount():
+    let spec = builtinAt(id)
+    let funcType = builtinFuncType(spec)
+    let overload = Overload(signature: funcType, decl: builtinDecl(spec),
+      defined: true, overloadId: 0, builtinId: id)
+    let hadSymbol = self.currentScope.symbolTable.hasKey(spec.name)
+    self.overloadTable.mgetOrPut(spec.name, @[]).add overload
+    if not hadSymbol:
+      self.newSymbol(overload.decl.token, funcType)
+    let name = spec.name
+    var sym = self.currentScope.symbolTable[name]
+    sym.builtinId = id
+    self.currentScope.symbolTable[name] = sym
 
 proc pushScope(self: Sema, scope: ContextScope) =
   let depth = self.currentScope.depth
@@ -307,12 +328,17 @@ proc overloadListLine(self: Sema, overload: Overload): string =
   var args: seq[string]
   for arg in decl.arguments:
     args.add((if arg.mut: "mut " else: "") & arg.typ.toStr)
+  let signature =
+    (if decl.mut: "mut " else: "") & decl.returnType.toStr & " " &
+    decl.token.lexeme & "(" & args.join(", ") & ")"
+  if overload.builtinId != 0:
+    # Built-in declarations have no real source location; do not print the
+    # synthetic file id or line.
+    return "built-in " & signature
   let file =
     if self.files != nil: self.files.uninternFile(decl.token.file)
     else: $decl.token.file
-  file & " " & $decl.token.line & " - " &
-    (if decl.mut: "mut " else: "") & decl.returnType.toStr & " " &
-    decl.token.lexeme & "(" & args.join(", ") & ")"
+  file & " " & $decl.token.line & " - " & signature
 
 proc overloadList(self: Sema, overloads: seq[Overload]): string =
   var lines: seq[string]
@@ -349,6 +375,7 @@ proc visit*(self: Sema, node: Symbol): Type =
   let overloads = self.getGlobalOverloads(name)
   if overloads.len == 1:
     node.resolvedOverloadId = overloads[0].overloadId
+    node.resolvedBuiltin = overloads[0].builtinId
     return overloads[0].signature
   elif overloads.len > 1:
     self.newError(node, errAmbiguousFunctionReference, name)
@@ -372,6 +399,7 @@ proc visitExpected(self: Sema, node: Expr, expectedType: Type): Type =
       for overload in overloads:
         if sameType(overload.signature, expectedInner):
           sym.resolvedOverloadId = overload.overloadId
+          sym.resolvedBuiltin = overload.builtinId
           node.resolvedType = overload.signature
           node.resolvedTypeSet = true
           return overload.signature
@@ -519,6 +547,10 @@ proc resolveOverloadCall(self: Sema, node: Call,
 
   if candidates.len == 1:
     node.resolvedOverloadId = candidates[0].overloadId
+    node.resolvedBuiltin = candidates[0].builtinId
+    let callee = Symbol(node.value)
+    callee.resolvedOverloadId = candidates[0].overloadId
+    callee.resolvedBuiltin = candidates[0].builtinId
     node.value.resolvedType = candidates[0].signature
     node.value.resolvedTypeSet = true
     let returnType = candidates[0].signature.funcReturnType[]
@@ -575,6 +607,7 @@ proc visit*(self: Sema, node: Call): Type =
 
   if overloads.len == 1:
     node.resolvedOverloadId = overloads[0].overloadId
+    node.resolvedBuiltin = overloads[0].builtinId
 
   node.isVoidCall = callable.funcReturnType[].kind == typeVoid
   # A mutable return value carries write access; an immutable one does not.
@@ -716,9 +749,16 @@ proc visit*(self: Sema, node: Decl): bool =
 
     if self.symbolExistsInScope(entry.name):
       let sym = self.getSymbol(entry.name)
-      let file = sym.token.file
-      let line = sym.token.line
-      self.newError(entry.token, errRedeclaration, entry.name, file, line)
+      if sym.builtinId != 0:
+        # Built-in symbols have no real source location, so the ordinary
+        # redeclaration addinfo ("last declared in file 0") would be
+        # misleading.  The name is already a function, which is exactly what
+        # errFuncRedefinition reports.
+        self.newError(entry.token, errFuncRedefinition, entry.name)
+      else:
+        let file = sym.token.file
+        let line = sym.token.line
+        self.newError(entry.token, errRedeclaration, entry.name, file, line)
       successfulness = false
 
     self.newSymbol(entry.token, symbolType)

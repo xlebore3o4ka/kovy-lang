@@ -19,10 +19,13 @@ imports, packages, classes, or user-defined types.
 - Array literals, which produce a pointer to stack-allocated elements.
 - `if` / `elif` / `else`, `while`, `break`, `continue`, and `return`.
 - Integer and boolean literals, calls, unary/binary operators, assignment.
+- A small fixed set of built-in functions: `println` and `assert`.
 
 There is no string type, character type, floating-point type, record/struct,
 enum, union, array value type, slice, closure syntax, `for` loop, `switch`,
-exception, module system, or standard library visible to Kovy source.
+exception, or module system. The only predefined functions are the built-ins
+documented in [builtins](builtins.md#KOVY-BUILTINS); there is no general
+standard library visible to Kovy source.
 
 ## Program shape
 
@@ -88,5 +91,6 @@ which compiles and executes the result. See
 
 - [Lexical structure](lexical.md#KOVY-LEXICAL)
 - [Indentation](indentation.md#KOVY-INDENTATION)
+- [Built-in functions](builtins.md#KOVY-BUILTINS)
 - [Types](types.md#KOVY-TYPES)
 - [Error catalogue](../errors/index.md#KOVY-ERRORS-INDEX)

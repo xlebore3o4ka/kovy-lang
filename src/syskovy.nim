@@ -64,3 +64,20 @@ macro kovyArrayLit*(count: static int, T: untyped,
     cast[ptr `T`](`storage`)
 
   result = newBlockStmt(result)
+
+# Built-in functions ---------------------------------------------------------
+#
+# These procedures are the lowering targets declared in `src/builtins.nim`.
+# Each runtime name is unique because a first-class built-in value is emitted
+# as a direct reference (`kovyRuntime.kovyPrintlnInt`), not as an overload.
+
+proc kovyPrintlnInt*(value: int) =
+  echo value
+
+proc kovyPrintlnBool*(value: bool) =
+  echo value
+
+proc kovyAssert*(cond: bool) =
+  if not cond:
+    stderr.writeLine("assertion failed")
+    quit(1)
