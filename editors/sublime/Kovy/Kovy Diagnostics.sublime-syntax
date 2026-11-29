@@ -19,6 +19,14 @@ contexts:
       captures:
         1: markup.quote.kovy-diagnostics
         2: invalid.illegal.kovy-diagnostics
+    # Source line: keep the `|` gutter in the diagnostics style and embed a
+    # single-line Kovy fragment for the code itself.
+    - match: '^(  \| )(?=[ \t]*\S)'
+      captures:
+        1: markup.quote.kovy-diagnostics
+      embed: scope:source.kovy.embedded
+      embed_scope: meta.embedded.kovy
+      escape: $\n?
     - match: '^\s*\|.*$'
       scope: markup.quote.kovy-diagnostics
     - match: '^(No Kovy diagnostic|Move the caret|F4 /).*$'

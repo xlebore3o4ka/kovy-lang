@@ -1,0 +1,39 @@
+%YAML 1.2
+---
+# A single source line shown inside the diagnostics details view.
+#
+# The fragment starts in the middle of a physical line, after the "  | "
+# gutter, so it cannot use the anchored statement rules of the main grammar.
+# It also must stay tolerant of lines that continue a group from a previous
+# line: a leading "]" or ")" is punctuation, not an unmatched bracket.
+name: Kovy Embedded
+scope: source.kovy.embedded
+version: 2
+hidden: true
+
+extends: Packages/Kovy/Kovy.sublime-syntax
+
+contexts:
+  main:
+    # Treat the fragment start as a statement start without requiring `^`.
+    - match: '[ \t]*(?={{type_keyword}}\b)'
+      push: declaration
+    - match: '[ \t]*(?={{control_keyword}}\b)'
+      push: control-statement
+
+    # Continuation lines may start with the closing side of a group, a list
+    # separator, or a block colon.  Color them normally instead of as errors.
+    - match: '\)'
+      scope: punctuation.section.grouping.end.kovy
+    - match: '\]'
+      scope: punctuation.section.brackets.end.kovy
+    - match: ','
+      scope: punctuation.separator.kovy
+    - match: ';'
+      scope: punctuation.terminator.statement.kovy
+    - match: ':'
+      scope: punctuation.section.block.begin.kovy
+
+    - include: expression
+    - match: '[^\s]'
+      scope: invalid.illegal.unexpected-character.kovy

@@ -145,6 +145,10 @@ Unknown symbol: 'conter'
 The width is measured again when the tab is focused and while it is visible, so
 the layout follows a split resize without reopening the tab.
 
+The source line itself is highlighted with the Kovy scopes, so types,
+pointers, names, calls, operators, and comments keep their normal colors.  Only
+the `|` gutter and the `^` / `~` marker use the diagnostics style.
+
 ### Smart Enter
 
 `Enter` after a block-opening `:` inserts a newline and adds exactly one
