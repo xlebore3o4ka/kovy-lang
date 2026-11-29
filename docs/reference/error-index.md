@@ -4,7 +4,7 @@
 <!-- status: current -->
 
 <a id="REF-ERROR-INDEX"></a>
-This is the complete cross-reference for the 40 current `ErrorKind` values.
+This is the complete cross-reference for the 44 current `ErrorKind` values.
 Each kind has exactly one page under `docs/errors/` and one row in
 [the error catalogue](../errors/index.md#KOVY-ERRORS-INDEX). The authoritative
 enum is `src/errors.nim`; exact message text comes from
@@ -25,6 +25,7 @@ locale entry but no call to `newError` anywhere in `src/`.
 | `errAllocVoid` | sema | emitted | 4 | `Cannot allocate elements of type void` | [page](../errors/errAllocVoid.md#ERR-errAllocVoid) |
 | `errAmbiguousCall` | sema | emitted | 2 | `Ambiguous call to @q0 with arguments (@1)` | [page](../errors/errAmbiguousCall.md#ERR-errAmbiguousCall) |
 | `errAmbiguousFunctionReference` | sema | emitted | 4 | `Ambiguous reference to function @q0` | [page](../errors/errAmbiguousFunctionReference.md#ERR-errAmbiguousFunctionReference) |
+| `errArgLifetimeEscape` | lifetime | emitted | 3 | `The call may extend the lifetime of a reference beyond its memory` | [page](../errors/errArgLifetimeEscape.md#ERR-errArgLifetimeEscape) |
 | `errArgMismatch` | sema | emitted | 4 | `Argument @c0 has type @c1, expected @c2` | [page](../errors/errArgMismatch.md#ERR-errArgMismatch) |
 | `errArrayTypeRequired` | sema | emitted | 4 | `Cannot infer the element type of an empty array literal` | [page](../errors/errArrayTypeRequired.md#ERR-errArrayTypeRequired) |
 | `errBinaryMismatch` | sema | emitted | 4 | `Binary type mismatch for @0: @c1` | [page](../errors/errBinaryMismatch.md#ERR-errBinaryMismatch) |
@@ -48,12 +49,15 @@ locale entry but no call to `newError` anywhere in `src/`.
 | `errOverloadByReturnType` | sema | emitted | 4 | `Cannot overload @q0 by return type only` | [page](../errors/errOverloadByReturnType.md#ERR-errOverloadByReturnType) |
 | `errRedeclaration` | parser, sema | emitted | 7 | `Redeclaring the @q0 symbol` | [page](../errors/errRedeclaration.md#ERR-errRedeclaration) |
 | `errReturnDanglingMutable` | sema | emitted | 3 | `Cannot return mutable symbol @q0: its lifetime does not exceed the function scope` | [page](../errors/errReturnDanglingMutable.md#ERR-errReturnDanglingMutable) |
+| `errReturnLocalPointer` | lifetime | emitted | 5 | `Cannot return a reference to memory that does not outlive the function` | [page](../errors/errReturnLocalPointer.md#ERR-errReturnLocalPointer) |
 | `errReturnValueExpected` | sema | emitted | 3 | `Expected return value of type @c0` | [page](../errors/errReturnValueExpected.md#ERR-errReturnValueExpected) |
 | `errStatementExpected` | parser | emitted | 4 | `@0 is not a statement` | [page](../errors/errStatementExpected.md#ERR-errStatementExpected) |
+| `errStoreLocalPointer` | lifetime | emitted | 2 | `Cannot store a reference to memory that does not outlive the destination` | [page](../errors/errStoreLocalPointer.md#ERR-errStoreLocalPointer) |
 | `errSyntax` | parser | emitted | 8 | `Syntax error, expected @0, got @1` | [page](../errors/errSyntax.md#ERR-errSyntax) |
 | `errTypeSyntax` | parser | emitted | 4 | `Syntax error for a type` | [page](../errors/errTypeSyntax.md#ERR-errTypeSyntax) |
 | `errUnaryMismatch` | sema | emitted | 4 | `Unary type mismatch for @0 with type @1` | [page](../errors/errUnaryMismatch.md#ERR-errUnaryMismatch) |
 | `errUnknownCharacter` | lexer | emitted | 2 | `Unknown character: @q0` | [page](../errors/errUnknownCharacter.md#ERR-errUnknownCharacter) |
+| `errUnknownLifetime` | lifetime | emitted | 3 | `Cannot prove that this reference outlives its use` | [page](../errors/errUnknownLifetime.md#ERR-errUnknownLifetime) |
 | `errUnknownSymbol` | sema | emitted | 5 | `Unknown symbol: @q0` | [page](../errors/errUnknownSymbol.md#ERR-errUnknownSymbol) |
 | `errUnreachableCode` | sema | emitted | 6 | `Unreachable code from line @0 to line @1` | [page](../errors/errUnreachableCode.md#ERR-errUnreachableCode) |
 | `errUnresolvedForward` | sema/finalize | emitted | 6 | `Forward-declared function @q0 has no definition` | [page](../errors/errUnresolvedForward.md#ERR-errUnresolvedForward) |
@@ -70,6 +74,7 @@ locale entry but no call to `newError` anywhere in `src/`.
 | parser | `errSyntax`, `errTypeSyntax`, `errExpressionExpected`, `errStatementExpected`, `errRedeclaration`, `errEmptyFunctionBody` |
 | sema | the remaining 31 emitted sema kinds |
 | sema/finalize | `errUnresolvedForward` |
+| lifetime | `errReturnLocalPointer`, `errStoreLocalPointer`, `errArgLifetimeEscape`, `errUnknownLifetime` |
 | nimgen | `errNonConcreteType` |
 | none | `errIllformedArgument` |
 
@@ -88,8 +93,9 @@ machine or by the parser's block expectations.
 - No kind is currently `guarded`: `errAmbiguousCall` has a reproducible
   trigger and is `emitted`.
 - Error ordering within one program is source order for lex/parse/sema
-  diagnostics; `finalize` diagnostics (`errUnresolvedForward`) come last;
-  nimgen diagnostics appear only when all earlier phases are clean.
+  diagnostics; `finalize` diagnostics (`errUnresolvedForward`) come next;
+  `lifetime` diagnostics appear after `finalize`; nimgen diagnostics appear
+  only when all earlier phases are clean.
 
 ## Related
 

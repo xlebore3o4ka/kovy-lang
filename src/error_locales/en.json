@@ -166,5 +166,21 @@
   "errNonConcreteType": {
     "message": "Type @c0 is not concrete",
     "addinfo": ""
+  },
+  "errReturnLocalPointer": {
+    "message": "Cannot return a reference to memory that does not outlive the function",
+    "addinfo": "The returned value points to stack memory owned by this call"
+  },
+  "errStoreLocalPointer": {
+    "message": "Cannot store a reference to memory that does not outlive the destination",
+    "addinfo": "The destination may outlive the referenced stack memory"
+  },
+  "errArgLifetimeEscape": {
+    "message": "The call may extend the lifetime of a reference beyond its memory",
+    "addinfo": "Passing this value lets the callee keep a reference to stack memory"
+  },
+  "errUnknownLifetime": {
+    "message": "Cannot prove that this reference outlives its use",
+    "addinfo": "The reference comes from memory with unknown provenance"
   }
 }

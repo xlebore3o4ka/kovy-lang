@@ -48,6 +48,42 @@ nimble test --hints:off --warnings:off
 | void functions can be stored in function values | `SEM-FUNC-VALUES` |
 | function values can return void functions | `SEM-FUNC-VALUES`, `SYN-EXPR-CALL` |
 
+<a id="REF-TEST-MAP-LIFETIME"></a>
+## `tests/tLifetime.nim`
+
+| Test | Covers |
+|---|---|
+| empty value is empty and known | internal `Value` model |
+| cell values and union accumulate cells | internal `Value` model |
+| union is commutative for contents | internal `Value` model |
+| unknown and function-unknown values are preserved | `ERR-errUnknownLifetime` model |
+| cell owners and caller owners | ownership model |
+| frame, caller and global predicates | ownership model |
+| unknown cells are treated as dead frames | ownership model |
+| function parameters are replaced by arguments | `ERR-errArgLifetimeEscape` substitution |
+| caller contents are replaced by actual contents | `ERR-errArgLifetimeEscape` substitution |
+| a missing argument becomes unknown | `ERR-errUnknownLifetime` substitution |
+| new environments can be nested | internal environment model |
+| merging branches unions cell contents | branch fixpoint |
+| pointer and function types are references | `SEM-PTR-LIFETIME` |
+| returning stack allocation is rejected | `ERR-errReturnLocalPointer` (`TRG-errReturnLocalPointer-alloc`) |
+| returning a local allocation is rejected | `ERR-errReturnLocalPointer` (`TRG-errReturnLocalPointer-local`) |
+| returning an array literal is rejected | `ERR-errReturnLocalPointer` (`TRG-errReturnLocalPointer-array`) |
+| returning the address of a local is rejected | `ERR-errReturnLocalPointer` (`TRG-errReturnLocalPointer-address`) |
+| returning the address of a global is accepted | `SEM-PTR-LIFETIME` near miss |
+| returning a caller pointer is accepted | `SEM-PTR-LIFETIME` near miss |
+| storing the address of a local into a global is rejected | `ERR-errStoreLocalPointer` (`TRG-errStoreLocalPointer-global-address`) |
+| storing a local function pointer allocation into a global is rejected | `ERR-errStoreLocalPointer` (`TRG-errStoreLocalPointer-global-function`) |
+| a callee that stores its argument into a global rejects a local argument | `ERR-errArgLifetimeEscape` (`TRG-errArgLifetimeEscape-global-store`) |
+| a callee that only writes through its argument accepts a local argument | `SEM-PTR-LIFETIME` near miss |
+| a nested function cannot return a captured local address | `ERR-errReturnLocalPointer` (`TRG-errReturnLocalPointer-closure`) |
+| a nested function can return a captured value | `SEM-PTR-LIFETIME` near miss |
+| a dispatcher that calls an escaping function rejects a local argument | `ERR-errArgLifetimeEscape` (`TRG-errArgLifetimeEscape-dispatcher`) |
+| an unknown dispatcher rejects a local argument | `ERR-errArgLifetimeEscape` (`TRG-errArgLifetimeEscape-unknown-dispatcher`) |
+| returning the contents of an uninitialized pointer is rejected | `ERR-errUnknownLifetime` (`TRG-errUnknownLifetime-return`) |
+| reading an int through pointer arithmetic is not a lifetime error | `SEM-PTR-LIFETIME` near miss |
+| assigning an unknown scalar is not a lifetime error | `SEM-PTR-LIFETIME` near miss |
+
 <a id="REF-TEST-MAP-PTR"></a>
 ## `tests/tPtr.nim`
 

@@ -191,11 +191,12 @@ int mut fromParam(int mut x):
 ## Current lifetime limitation
 
 <a id="SEM-MUT-LIFETIME-LIMIT"></a>
-Mutability checking is not lifetime checking. The current compiler accepts
-many programs where a pointer to local stack storage escapes through return,
-assignment to a global, or a function argument. The only lifetime-related
-diagnostic is the narrow mutable-return rule above. Documented examples of
-accepted unsafe programs are in
+Mutability checking is not lifetime checking. Mutability answers whether a
+value may be written; the separate `lifetime` phase answers whether a reference
+may outlive its storage. The narrow mutable-return rule above runs in sema.
+The full pointer and closure escape analysis runs after `finalize` and reports
+`ERR-errReturnLocalPointer`, `ERR-errStoreLocalPointer`,
+`ERR-errArgLifetimeEscape`, and `ERR-errUnknownLifetime`. See
 [pointers](pointers.md#SEM-PTR-LIFETIME).
 
 ## Examples

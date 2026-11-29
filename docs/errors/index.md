@@ -21,8 +21,9 @@ Each page records:
 - cascades and related diagnostics.
 
 A reproducer's `expect-errors` marker means the snippet was run through lexer,
-parser, sema, `finalize`, and nimgen when the earlier stages were clean. `OK`
-means no error in any stage. Multiple kinds are listed in emission order.
+parser, sema, `finalize`, lifetime analysis, and nimgen when the earlier
+stages were clean. `OK` means no error in any stage. Multiple kinds are listed
+in emission order.
 
 ## Status vocabulary
 
@@ -76,6 +77,10 @@ means no error in any stage. Multiple kinds are listed in emission order.
 | `errArrayTypeRequired` | sema | emitted | [ERR-errArrayTypeRequired](errArrayTypeRequired.md#ERR-errArrayTypeRequired) |
 | `errDerefNonPointer` | sema | emitted | [ERR-errDerefNonPointer](errDerefNonPointer.md#ERR-errDerefNonPointer) |
 | `errAddrFromImmutable` | sema | emitted | [ERR-errAddrFromImmutable](errAddrFromImmutable.md#ERR-errAddrFromImmutable) |
+| `errReturnLocalPointer` | lifetime | emitted | [ERR-errReturnLocalPointer](errReturnLocalPointer.md#ERR-errReturnLocalPointer) |
+| `errStoreLocalPointer` | lifetime | emitted | [ERR-errStoreLocalPointer](errStoreLocalPointer.md#ERR-errStoreLocalPointer) |
+| `errArgLifetimeEscape` | lifetime | emitted | [ERR-errArgLifetimeEscape](errArgLifetimeEscape.md#ERR-errArgLifetimeEscape) |
+| `errUnknownLifetime` | lifetime | emitted | [ERR-errUnknownLifetime](errUnknownLifetime.md#ERR-errUnknownLifetime) |
 | `errNonConcreteType` | nimgen | emitted | [ERR-errNonConcreteType](errNonConcreteType.md#ERR-errNonConcreteType) |
 
 ## Related indexes

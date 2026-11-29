@@ -106,7 +106,7 @@ cat main.kovy | kovy emit - -o out.nim
 kovy emit main.kovy -o -
 ```
 
-`emit` runs lexer, parser, sema, `finalize`, and `nimgen`, then writes:
+`emit` runs lexer, parser, sema, `finalize`, lifetime analysis, and `nimgen`, then writes:
 
 - the generated Nim to the output path;
 - the runtime module `syskovy.nim` next to it.
@@ -230,7 +230,7 @@ are not printed in this mode. A clean check still emits a report, with an empty
 | `schemaVersion` | Report schema, currently `1` |
 | `diagnostics` | Array of diagnostics; empty when the source is clean |
 | `kind` | `ErrorKind` name |
-| `phase` | Pipeline stage: `lexer`, `parser`, `sema`, `finalize`, or `nimgen` |
+| `phase` | Pipeline stage: `lexer`, `parser`, `sema`, `finalize`, `lifetime`, or `nimgen` |
 | `severity` | Currently always `error` |
 | `message` | Localized message with placeholders resolved |
 | `addinfo` | Localized addinfo, or an empty string when there is none |
@@ -267,7 +267,8 @@ Try 'kovy --help' for usage.
 - `src/cli/args.nim`: command and option parsing.
 - `src/cli/input.nim`: file and stdin input.
 - `src/cli/locale.nim`: locale lookup.
-- `src/cli/frontend.nim`: the parser/sema/nimgen pipeline and phase labels.
+- `src/cli/frontend.nim`: the lexer/parser/sema/lifetime/nimgen pipeline and
+  phase labels.
 - `src/cli/report.nim`: the `schemaVersion: 1` JSON renderer.
 - `src/cli/emit.nim`: output paths and writing the generated Nim.
 - `src/cli/embedded.nim`: compile-time embedded `syskovy.nim`.

@@ -65,14 +65,14 @@ function type, `kovyAllocaZeroed` is used because generated Nim closures are
 touched during assignment and uninitialized function slots would be unsafe.
 
 There is no `free`, `new`, or heap API. The storage lifetime is the enclosing
-stack frame in the generated Nim program. Returning a pointer to such storage
-is currently accepted by sema in most cases; see
+stack frame in the generated Nim program. The lifetime analysis rejects
+returning, storing, or passing such storage where it can outlive its frame; see
 [SEM-PTR-LIFETIME](#SEM-PTR-LIFETIME).
 
 A global `alloc` is emitted at its source position in the generated top-level
-block. It is still an `alloca`-style request, not a heap allocation; do not
-interpret it as program-lifetime memory merely because the Kovy declaration is
-global.
+block. It is still an `alloca`-style request, not a heap allocation. The
+top-level frame spans the whole program, so the lifetime analysis treats
+top-level allocations as global-owned and allows functions to return them.
 
 ## Dereference
 
@@ -189,30 +189,87 @@ the dereference: `(#dispatch)()`.
 ## Lifetime and aliasing
 
 <a id="SEM-PTR-LIFETIME"></a>
-### Current lifetime behavior
+### Lifetime analysis
 
-The compiler currently accepts all of the following programs even though the
-pointer can outlive its storage:
+After sema and `finalize`, the `lifetime` phase runs a sound escape analysis.
+It prefers rejecting a safe program to accepting a dangling reference. A
+pointer value is a set of abstract cells, and every cell has an owner:
 
+| Owner | Source |
+|---|---|
+| global | top-level variables, globals, top-level `alloc` and array literals |
+| frame `f` | locals, parameters, `alloc`, and array literals in `f` |
+| caller `f,i` | memory reached through parameter `i` of `f` |
+
+A reference escapes when it is returned, stored where it can outlive its
+storage, or passed to a callee that may keep it. The analysis then reports:
+
+- [ERR-errReturnLocalPointer](../errors/errReturnLocalPointer.md#ERR-errReturnLocalPointer)
+  for a returned frame-owned reference;
+- [ERR-errStoreLocalPointer](../errors/errStoreLocalPointer.md#ERR-errStoreLocalPointer)
+  for a frame-owned reference stored into global or longer-lived memory;
+- [ERR-errArgLifetimeEscape](../errors/errArgLifetimeEscape.md#ERR-errArgLifetimeEscape)
+  when a call lets a callee keep a local reference;
+- [ERR-errUnknownLifetime](../errors/errUnknownLifetime.md#ERR-errUnknownLifetime)
+  when provenance cannot be proved.
+
+These programs are rejected:
+
+<!-- expect-errors: errReturnLocalPointer -->
 ```kovy
 int* returnLocal():
   int* p = alloc 1 of int
   return p
+```
 
-int* returnArray():
-  return [1, 2]
-
+<!-- expect-errors: errReturnLocalPointer -->
+```kovy
 int* returnAddress():
   int mut x = 1
   return addr x
 ```
 
-It also accepts storing a local pointer into a global or passing it to a
-function that may store it. The only lifetime-specific diagnostic is
-`errReturnDanglingMutable` for mutable-returning functions; it does not cover
-ordinary pointer returns, `addr`, array literals, globals, or arguments.
+<!-- expect-errors: errStoreLocalPointer -->
+```kovy
+int* mut g = alloc 1 of int
+void storeLocal():
+  int mut x = 1
+  g = addr x
+```
 
-These are current limitations. They are not evidence of a borrow checker.
+These are accepted because the referenced memory outlives the function or the
+use stays inside the caller's frame:
+
+<!-- expect-errors: OK -->
+```kovy
+int mut g = 0
+int* returnGlobal():
+  return addr g
+```
+
+<!-- expect-errors: OK -->
+```kovy
+int* returnCaller(int* mut p):
+  return p
+```
+
+<!-- expect-errors: OK -->
+```kovy
+int readLocal():
+  int mut x = 1
+  int* mut p = addr x
+  return #p
+```
+
+Function summaries are computed to a fixpoint. A callee that stores its
+argument is reported at the call site with the caller's actual value, so a
+helper that only writes through its argument stays accepted while a local
+argument passed to a storing helper is rejected. Function values use may-call
+sets; an unknown target falls back to every function with a matching signature.
+
+The analysis is conservative, not complete. It does not prove that two distinct
+allocations are different, and unknown provenance is an error. It is not a
+borrow checker and does not add region annotations or explicit lifetimes.
 
 ## Other current rules
 
@@ -255,8 +312,8 @@ int* mut p = addr x
 #p = 2
 ```
 
-<a id="EX-PTR-ESCAPE-ACCEPTED"></a>
-<!-- expect-errors: OK -->
+<a id="EX-PTR-ESCAPE-REJECTED"></a>
+<!-- expect-errors: errReturnLocalPointer -->
 ```kovy
 int* f():
   int* p = alloc 1 of int
@@ -274,10 +331,17 @@ int* f():
 - [ERR-errBinaryMismatch](../errors/errBinaryMismatch.md#ERR-errBinaryMismatch)
 - [ERR-errNonConcreteType](../errors/errNonConcreteType.md#ERR-errNonConcreteType)
 - [ERR-errReturnDanglingMutable](../errors/errReturnDanglingMutable.md#ERR-errReturnDanglingMutable)
+- [ERR-errReturnLocalPointer](../errors/errReturnLocalPointer.md#ERR-errReturnLocalPointer)
+- [ERR-errStoreLocalPointer](../errors/errStoreLocalPointer.md#ERR-errStoreLocalPointer)
+- [ERR-errArgLifetimeEscape](../errors/errArgLifetimeEscape.md#ERR-errArgLifetimeEscape)
+- [ERR-errUnknownLifetime](../errors/errUnknownLifetime.md#ERR-errUnknownLifetime)
 
 ## Tests
 
 - `tests/tPtr.nim`: pointer types, alloc, dereference, write permission,
   `addr`, pointer arithmetic, function pointers, runtime names
+- `tests/tLifetime.nim`: escape analysis, call summaries, closures, function
+  pointers, unknown provenance
 - `tests/tSema.nim`: array literals and loop context
 - `examples/rpn.kovy`: global buffers, pointer arithmetic, function pointers
+- `examples/ticTacToe.kovy`: global matrices and scalar reads through pointers

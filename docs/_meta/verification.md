@@ -12,15 +12,17 @@ Documentation is verified against the working tree, not against memory.
    `src/error_locales/en.json`, and its placeholder table matches the message
    and addinfo.
 3. **Emitter inventory.** Every `newError` call in `src/parser/lexer.nim`,
-   `src/parser/parser.nim`, `src/visitors/sema.nim`, and
-   `src/visitors/nimgen.nim` is represented by at least one `TRG-*` section.
+   `src/parser/parser.nim`, `src/visitors/sema.nim`,
+   `src/visitors/lifetime.nim`, and `src/visitors/nimgen.nim` is represented by
+   at least one `TRG-*` section.
 4. **Syntax inventory.** Every `TokenKind`, parser production, and AST
    `NodeKind` appears in `_meta/coverage.md`.
 5. **Type inventory.** Every `TypeKind` appears in `_meta/coverage.md`.
 6. **Reference integrity.** All internal links resolve to an existing file and
    anchor; no anchor is duplicated.
 7. **Executable examples.** Snippets marked `expect-errors` are run through
-   lexer, parser, sema, and nimgen; the exact error sequence must match.
+   lexer, parser, sema, `finalize`, lifetime analysis, and nimgen; the exact
+   error sequence must match.
 8. **Regression suite.** `nimble test --hints:off --warnings:off` passes.
 9. **Example program.** `examples/rpn.kovy` is analysed with the same pipeline.
 

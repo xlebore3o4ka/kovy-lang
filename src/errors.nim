@@ -7,6 +7,7 @@ type
     phaseParser = "parser"
     phaseSema = "sema"
     phaseFinalize = "finalize"
+    phaseLifetime = "lifetime"
     phaseNimgen = "nimgen"
 
   ErrorKind* = enum
@@ -45,6 +46,11 @@ type
     errDerefNonPointer
     errAddrFromImmutable
     errNonConcreteType
+
+    errReturnLocalPointer
+    errStoreLocalPointer
+    errArgLifetimeEscape
+    errUnknownLifetime
 
   Error* = object
     kind*: ErrorKind

@@ -1,6 +1,6 @@
 import parser/[lexer, parser]
 import errors
-import visitors/[sema, nimgen]
+import visitors/[sema, nimgen, lifetime]
 
 type
   AnalysisResult* = object
@@ -45,6 +45,11 @@ proc analyze*(source, name, localePath: string,
     let finalizeStart = result.ctx.errors.len
     sema.finalize()
     markPhases(result.ctx, finalizeStart, phaseFinalize)
+
+  if not result.ctx.hasErrors():
+    let lifetimeStart = result.ctx.errors.len
+    analyzeLifetimes(tree, result.ctx)
+    markPhases(result.ctx, lifetimeStart, phaseLifetime)
 
   if runNimgen and not result.ctx.hasErrors():
     let nimgenStart = result.ctx.errors.len

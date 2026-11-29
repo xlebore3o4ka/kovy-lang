@@ -103,7 +103,7 @@ implementation, including current quirks. Adding a semantic rule means adding a
 | `SEM-MUT-ASSIGN` | symbol assignment | [mutability](../language/mutability.md#SEM-MUT-ASSIGN) |
 | `SEM-MUT-RETURN` | mutable-returning functions | [mutability](../language/mutability.md#SEM-MUT-RETURN) |
 | `SEM-MUT-PTR` | mutable pointers | [mutability](../language/mutability.md#SEM-MUT-PTR) |
-| `SEM-MUT-LIFETIME-LIMIT` | current lifetime limitation | [mutability](../language/mutability.md#SEM-MUT-LIFETIME-LIMIT) |
+| `SEM-MUT-LIFETIME-LIMIT` | mutability versus lifetime analysis | [mutability](../language/mutability.md#SEM-MUT-LIFETIME-LIMIT) |
 
 <a id="REF-SEMANTICS-POINTERS"></a>
 ## Pointers and allocation

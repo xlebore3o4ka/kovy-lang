@@ -196,20 +196,24 @@ void* p
 
 `alloc 1 of void` is rejected earlier, by sema, as `ERR-errAllocVoid`.
 
-## Lifetime caveat
+## Lifetime checking
 
-The current compiler only rejects returning a mutable local symbol directly.
-It does **not** reject returning a pointer or an address of a local:
+`alloc`, array literals, and locals live in the stack frame that creates them.
+The compiler's `lifetime` phase rejects a reference that can outlive that
+frame. Returning the address of a local is therefore an error:
 
-<!-- expect-errors: OK -->
+<!-- expect-errors: errReturnLocalPointer -->
 ```kovy
 int* f():
   int mut x = 1
   return addr x
 ```
 
-This is accepted today and is a current lifetime hole, not a guarantee. Do not
-rely on such a pointer after the function returns. See
+The same applies to returning an allocation or array literal, storing a local
+pointer into a global, and passing a local pointer to a function that may keep
+it. Global addresses and caller-owned pointer parameters are accepted. The
+analysis is sound rather than complete: when it cannot prove provenance, it
+reports `ERR-errUnknownLifetime` instead of guessing. See
 [SEM-PTR-LIFETIME](../language/pointers.md#SEM-PTR-LIFETIME).
 
 ## Next steps

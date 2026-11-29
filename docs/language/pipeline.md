@@ -4,7 +4,7 @@
 <!-- status: current -->
 
 <a id="KOVY-PIPELINE"></a>
-A Kovy source string passes through four cooperating components. Errors are
+A Kovy source string passes through five cooperating phases. Errors are
 collected in one `ErrorContext`; components do not throw for ordinary source
 errors.
 
@@ -19,8 +19,12 @@ errors.
    `src/parser/parser.nim`. It produces one global `nkBlock`.
 3. **Semantic analysis.** `newSema(errors, files)` visits the AST and then
    `finalize()` resolves outstanding forward declarations.
-4. **Nim generation.** `newNimgen(errors).emit(tree)` over
-   `src/visitors/nimgen.nim` returns a Nim source string.
+4. **Lifetime analysis.** `analyzeLifetimes(tree, errors)` over
+   `src/visitors/lifetime.nim` rejects pointer and closure escapes. It runs
+   only when sema and `finalize` produced no errors.
+5. **Nim generation.** `newNimgen(errors).emit(tree)` over
+   `src/visitors/nimgen.nim` returns a Nim source string. It runs only when the
+   earlier phases produced no errors.
 
 The generated Nim imports `src/syskovy.nim` and must still be compiled by Nim.
 The Kovy front-end does not invoke the Nim compiler, link the program, or run
@@ -36,8 +40,9 @@ generated source.
 - Sema continues through the tree after an error. An `typeError` result
   suppresses many follow-up errors, but not all of them.
 - `finalize` runs after the visit and can add unresolved-forward errors.
+- Lifetime analysis runs after `finalize` and can add escape diagnostics.
 - The caller decides whether to run nimgen. The test helper runs nimgen only
-  when no error exists after sema and `finalize`.
+  when no error exists after sema, `finalize`, and lifetime analysis.
 - Nimgen reuses the same context and can add `errNonConcreteType`; it does not
   stop with an exception.
 - Nimgen may still return a string after errors. Callers must inspect the
@@ -45,7 +50,7 @@ generated source.
 
 The pipeline does not stop at the first error. Diagnostics are ordered by the
 order in which components add them: lexer/parser first, then sema, then
-`finalize`, then nimgen.
+`finalize`, then lifetime, then nimgen.
 
 ## Programmatic driver
 
@@ -54,7 +59,7 @@ The reusable sequence is:
 ```nim
 import parser/[lexer, parser]
 import errors
-import visitors/[sema, nimgen]
+import visitors/[sema, nimgen, lifetime]
 
 let source = "int x = 1\n"
 let ctx = newErrorContext("src/error_locales/en.json")
@@ -67,6 +72,8 @@ let tree = newParser(lexer, ctx).parse()
 let sema = newSema(ctx, files)
 discard sema.visit(tree)
 sema.finalize()
+if not ctx.hasErrors():
+  analyzeLifetimes(tree, ctx)
 
 var generated = ""
 if not ctx.hasErrors():

@@ -3,7 +3,7 @@ import parser/[lexer, parser, tokens]
 import errors
 import ast
 import types
-import visitors/[sema, nimgen]
+import visitors/[sema, nimgen, lifetime]
 
 const
   LocalePath = "src/error_locales/en.json"
@@ -176,6 +176,9 @@ proc analyze(source: string): seq[ErrorKind] =
   discard sema.visit(tree)
   sema.finalize()
 
+  if not ctx.hasErrors():
+    analyzeLifetimes(tree, ctx)
+
   result = ctx.errors.mapIt(it.kind)
   if result.len == 0:
     discard newNimgen(ctx).emit(tree)
@@ -270,6 +273,7 @@ proc main() =
     "src/parser/parser.nim",
     "src/visitors/sema.nim",
     "src/visitors/nimgen.nim",
+    "src/visitors/lifetime.nim",
   ]
 
   var sourceKinds = initHashSet[string]()

@@ -169,4 +169,8 @@ All current `ErrorKind` values must have exactly one page. Status meanings:
 | `errArrayTypeRequired` | sema | emitted | [ERR-errArrayTypeRequired](../errors/errArrayTypeRequired.md#ERR-errArrayTypeRequired) |
 | `errDerefNonPointer` | sema | emitted | [ERR-errDerefNonPointer](../errors/errDerefNonPointer.md#ERR-errDerefNonPointer) |
 | `errAddrFromImmutable` | sema | emitted | [ERR-errAddrFromImmutable](../errors/errAddrFromImmutable.md#ERR-errAddrFromImmutable) |
+| `errReturnLocalPointer` | lifetime | emitted | [ERR-errReturnLocalPointer](../errors/errReturnLocalPointer.md#ERR-errReturnLocalPointer) |
+| `errStoreLocalPointer` | lifetime | emitted | [ERR-errStoreLocalPointer](../errors/errStoreLocalPointer.md#ERR-errStoreLocalPointer) |
+| `errArgLifetimeEscape` | lifetime | emitted | [ERR-errArgLifetimeEscape](../errors/errArgLifetimeEscape.md#ERR-errArgLifetimeEscape) |
+| `errUnknownLifetime` | lifetime | emitted | [ERR-errUnknownLifetime](../errors/errUnknownLifetime.md#ERR-errUnknownLifetime) |
 | `errNonConcreteType` | nimgen | emitted | [ERR-errNonConcreteType](../errors/errNonConcreteType.md#ERR-errNonConcreteType) |
