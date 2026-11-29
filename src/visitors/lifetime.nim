@@ -301,12 +301,15 @@ proc unwrapMutable*(typ: Type): Type =
 proc isPointerType*(typ: Type): bool =
   unwrapMutable(typ).kind == typePtr
 
+proc isSliceType*(typ: Type): bool =
+  unwrapMutable(typ).kind == typeSlice
+
 proc isFuncType*(typ: Type): bool =
   unwrapMutable(typ).kind == typeFunc
 
 proc isReferenceType*(typ: Type): bool =
   let t = unwrapMutable(typ)
-  t.kind == typePtr or t.kind == typeFunc
+  t.kind == typePtr or t.kind == typeSlice or t.kind == typeFunc
 
 proc isMutableType*(typ: Type): bool =
   typ.kind == typeMutable
@@ -314,6 +317,13 @@ proc isMutableType*(typ: Type): bool =
 proc pointee*(typ: Type): Type =
   let t = unwrapMutable(typ)
   if t.kind == typePtr:
+    return t.args[0]
+  Type()
+
+proc elementType*(typ: Type): Type =
+  ## Pointee of a pointer or element type of a slice.
+  let t = unwrapMutable(typ)
+  if t.kind in {typePtr, typeSlice}:
     return t.args[0]
   Type()
 
@@ -626,6 +636,17 @@ proc assignExprCells(self: LifetimeAnalyzer, expr: Expr, funcId: FuncId) =
     self.assignExprCells(call.value, funcId)
     for arg in call.arguments:
       self.assignExprCells(arg, funcId)
+  of nkIndex:
+    let index = Index(expr)
+    self.assignExprCells(index.target, funcId)
+    self.assignExprCells(index.index, funcId)
+  of nkSlice:
+    let slice = SliceExpr(expr)
+    self.assignExprCells(slice.target, funcId)
+    self.assignExprCells(slice.start, funcId)
+    self.assignExprCells(slice.finish, funcId)
+  of nkField:
+    self.assignExprCells(Field(expr).target, funcId)
   else:
     discard
 
@@ -747,10 +768,10 @@ proc buildGlobalEnv(self: LifetimeAnalyzer): Env =
       continue
     let info = self.globalVarInfos[name]
     result.vars[name] = info
-    if isPointerType(info.typ):
+    if isPointerType(info.typ) or isSliceType(info.typ):
       let target = self.seedTarget(info.loc)
       result.cells[info.loc] = cellValue(target)
-      let inner = pointee(info.typ)
+      let inner = elementType(info.typ)
       if isFuncType(inner):
         result.cells[target] = funcsUnknownValue()
       elif isReferenceType(inner):
@@ -771,7 +792,7 @@ proc setupParams(self: LifetimeAnalyzer, env: Env, decl: FuncDecl,
       env.vars[entry.name] = VarInfo(typ: typ, loc: loc)
       if isFuncType(typ):
         env.cells[loc] = funcParamValue(id, index)
-      elif isPointerType(typ):
+      elif isPointerType(typ) or isSliceType(typ):
         env.cells[loc] = callerValue(id, index)
       else:
         env.cells[loc] = emptyValue()
@@ -898,6 +919,12 @@ proc lvalueCells(self: LifetimeAnalyzer, env: Env, expr: Expr): Value =
         expr.resolvedTypeSet and isPointerType(expr.resolvedType):
       return self.taint(env, expr)
     unknownValue()
+  of nkIndex:
+    # Writing through an index writes into the target's storage.
+    return self.taint(env, Index(expr).target)
+  of nkField:
+    # `x.data` is not assignable; the pointer it yields is used via `#`.
+    unknownValue()
   else:
     unknownValue()
 
@@ -992,6 +1019,26 @@ proc taint(self: LifetimeAnalyzer, env: Env, expr: Expr): Value =
         union(asPointerOffset(left), right)
       else:
         union(left, right)
+    else:
+      emptyValue()
+  of nkIndex:
+    # Reading an element reads from the storage the slice views.
+    let index = Index(expr)
+    discard self.taint(env, index.index)
+    self.deref(env, self.taint(env, index.target))
+  of nkSlice:
+    # A sub-slice is a view over the same storage.
+    let slice = SliceExpr(expr)
+    discard self.taint(env, slice.start)
+    discard self.taint(env, slice.finish)
+    self.taint(env, slice.target)
+  of nkField:
+    let field = Field(expr)
+    case field.field.lexeme
+    of "data":
+      self.taint(env, field.target)
+    of "len":
+      emptyValue()
     else:
       emptyValue()
   of nkCall:

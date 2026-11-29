@@ -20,7 +20,7 @@ errors.
 3. **Semantic analysis.** `newSema(errors, files)` visits the AST and then
    `finalize()` resolves outstanding forward declarations.
 4. **Lifetime analysis.** `analyzeLifetimes(tree, errors)` over
-   `src/visitors/lifetime.nim` rejects pointer and closure escapes. It runs
+   `src/visitors/lifetime.nim` rejects pointer, slice, and closure escapes. It runs
    only when sema and `finalize` produced no errors.
 5. **Nim generation.** `newNimgen(errors).emit(tree)` over
    `src/visitors/nimgen.nim` returns a Nim source string. It runs only when the
@@ -129,7 +129,9 @@ block:
 The top-level Kovy block becomes one Nim `block`. Global function declarations
 become Nim `proc`s; other global statements are emitted in order inside the
 block. Function calls use generated names, `alloc` calls runtime alloca
-helpers, and array literals call the `kovyArrayLit` macro.
+helpers, and array literals are wrapped into `kovySlice(kovyArrayLit(...), n)`.
+Indexing, ranges, and fields lower to `kovyIndex`, `kovySliceRange`, and
+`KovySlice` field access.
 
 See [INT-NIMGEN-EMIT](../internals/nimgen.md#INT-NIMGEN-EMIT) and
 [INT-RUNTIME](../internals/runtime.md#INT-RUNTIME).

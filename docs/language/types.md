@@ -4,8 +4,9 @@
 <!-- status: current -->
 
 <a id="KOVY-TYPES"></a>
-Kovy has three source-level scalar types, pointer types, function types, and a
-contextual `mut` wrapper. Literal types and an error type are internal.
+Kovy has three source-level scalar types, pointer types, slice types, function
+types, and a contextual `mut` wrapper. Literal types and an error type are
+internal.
 
 ## Source type syntax
 
@@ -13,7 +14,8 @@ contextual `mut` wrapper. Literal types and an error type are internal.
 ### Type syntax
 
 ```ebnf
-type    = baseType { "*" | "(" [ typeArg { "," typeArg } [ "," ] ] ")" } ;
+type    = baseType { "*" | "[]"
+                   | "(" [ typeArg { "," typeArg } [ "," ] ] ")" } ;
 typeArg = [ "mut" ] type ;
 baseType = "int" | "bool" | "void" ;
 ```
@@ -26,6 +28,9 @@ bool flag
 void result
 int* p
 int** pp
+int[] values
+int[][] grid
+int[]* pointerToSlice
 int(bool) predicate
 int(mut int, int) mutate
 int(bool)* functionPointer
@@ -37,6 +42,7 @@ the symbol as mutable:
 ```kovy
 int mut x = 1
 int* mut p = alloc 1 of int
+int[] mut values = [1, 2]
 ```
 
 `mut` before a type is only used inside function type argument lists:
@@ -81,6 +87,17 @@ The internal `TypeKind` enum is documented in
 - `typeError` is a recovery type produced after a failed check. It suppresses
   cascading errors in many places.
 
+## Slice types
+
+<a id="SYN-TYPE-SLICE"></a>
+<a id="SEM-TYPE-SLICE"></a>
+### `T[]`
+
+A slice type is written with the `[]` suffix and has kind `typeSlice`. It holds
+a length and a pointer to contiguous elements. Array literals produce `T[]`,
+and pointer or slice ranges produce `T[]`. See
+[KOVY-SLICES](slices.md#KOVY-SLICES) for fields, indexing, and bounds.
+
 ## Type compatibility
 
 <a id="SEM-TYPE-FITS"></a>
@@ -91,8 +108,9 @@ The internal `TypeKind` enum is documented in
 1. If either type is `typeError`, the result is `true`.
 2. `typeMutable` is stripped from the actual type and separately from the
    expected type.
-3. If either type is a function or pointer, the result is `sameType` on the
-   two types after stripping.
+3. If either type is a function, pointer, or slice, the result is `sameType`
+   on the two types after stripping. Slices compare exactly; there is no
+   implicit conversion between `T[]` and `T*`.
 4. Otherwise, the result is membership in this table:
 
 | Actual | Fits into |

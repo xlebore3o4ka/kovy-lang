@@ -51,7 +51,7 @@ in emission order.
 | `errRedeclaration` | parser, sema | emitted | [ERR-errRedeclaration](errRedeclaration.md#ERR-errRedeclaration) |
 | `errImmutableAssignment` | sema | emitted | [ERR-errImmutableAssignment](errImmutableAssignment.md#ERR-errImmutableAssignment) |
 | `errContextScope` | sema | emitted | [ERR-errContextScope](errContextScope.md#ERR-errContextScope) |
-| `errIllformedArgument` | none | declared-not-emitted | [ERR-errIllformedArgument](errIllformedArgument.md#ERR-errIllformedArgument) |
+| `errIllformedArgument` | parser | emitted | [ERR-errIllformedArgument](errIllformedArgument.md#ERR-errIllformedArgument) |
 | `errVoidReturnValue` | sema | emitted | [ERR-errVoidReturnValue](errVoidReturnValue.md#ERR-errVoidReturnValue) |
 | `errReturnValueExpected` | sema | emitted | [ERR-errReturnValueExpected](errReturnValueExpected.md#ERR-errReturnValueExpected) |
 | `errNotCallable` | sema | emitted | [ERR-errNotCallable](errNotCallable.md#ERR-errNotCallable) |
@@ -75,6 +75,9 @@ in emission order.
 | `errAllocVoid` | sema | emitted | [ERR-errAllocVoid](errAllocVoid.md#ERR-errAllocVoid) |
 | `errAllocInLoop` | sema | emitted | [ERR-errAllocInLoop](errAllocInLoop.md#ERR-errAllocInLoop) |
 | `errArrayTypeRequired` | sema | emitted | [ERR-errArrayTypeRequired](errArrayTypeRequired.md#ERR-errArrayTypeRequired) |
+| `errSubscriptTarget` | sema | emitted | [ERR-errSubscriptTarget](errSubscriptTarget.md#ERR-errSubscriptTarget) |
+| `errSubscriptType` | sema | emitted | [ERR-errSubscriptType](errSubscriptType.md#ERR-errSubscriptType) |
+| `errUnknownField` | sema | emitted | [ERR-errUnknownField](errUnknownField.md#ERR-errUnknownField) |
 | `errDerefNonPointer` | sema | emitted | [ERR-errDerefNonPointer](errDerefNonPointer.md#ERR-errDerefNonPointer) |
 | `errAddrFromImmutable` | sema | emitted | [ERR-errAddrFromImmutable](errAddrFromImmutable.md#ERR-errAddrFromImmutable) |
 | `errReturnLocalPointer` | lifetime | emitted | [ERR-errReturnLocalPointer](errReturnLocalPointer.md#ERR-errReturnLocalPointer) |

@@ -4,8 +4,10 @@
 <!-- status: current -->
 
 <a id="KOVY-ARRAYS"></a>
-Kovy has no array value type and no indexing syntax. An array literal allocates
-stack storage and produces a pointer to its first element.
+An array literal allocates contiguous stack storage and returns a slice
+`T[]` that views it. The storage still comes from an `alloca`-style
+allocation; the slice adds a length and bounds-checked access. See
+[KOVY-SLICES](slices.md#KOVY-SLICES) for indexing, ranges, and fields.
 
 ## Syntax
 
@@ -18,9 +20,9 @@ arrayLiteral = "[" [ expression { "," expression } [ "," ] ] "]"
 ```
 
 ```kovy
-int* a = [1, 2, 3]
-int* b = [1, 2, 3] of int
-int* c = [] of int
+int[] a = [1, 2, 3]
+int[] b = [1, 2, 3] of int
+int[] c = [] of int
 ```
 
 - Elements are separated by commas. A trailing comma is accepted.
@@ -29,21 +31,24 @@ int* c = [] of int
   commas are still required.
 
 ```kovy
-int** matrix = [
+int[][] matrix = [
   [1, 0],
   [0, 1],
 ]
 ```
+
 - An empty literal requires `of T`; otherwise the element type cannot be
   inferred.
 - `of T` is optional for a non-empty literal.
-- The result type is `T*`, where `T` is the inferred or explicit element type.
-- There is no `.len`, `[i]`, slice, or array comparison operator. Use pointer
-  arithmetic and `#`:
+- The result type is `T[]`, where `T` is the inferred or explicit element
+  type.
+- There is no implicit slice-to-pointer conversion. Use `a.data` when a
+  pointer is required:
 
 ```kovy
-int* a = [10, 20, 30]
-int second = #(a + 1)
+int[] a = [10, 20, 30]
+int second = a[1]
+int first = #(a.data + 0)
 ```
 
 ## Element type inference
@@ -62,10 +67,10 @@ Without `of T`:
    A mismatch is `ERR-errDoesNotFit`.
 
 ```kovy
-int* a = [1, 2, 3]
-bool* b = [true, false]
+int[] a = [1, 2, 3]
+bool[] b = [true, false]
 int mut x = 1
-int* c = [x]
+int[] c = [x]
 ```
 
 The first array has inferred `int` elements, the second `bool` elements, and
@@ -84,7 +89,7 @@ does not add further element errors.
 
 Array literals use `kovyAllocaZeroed` through the `kovyArrayLit` macro in
 `src/syskovy.nim`. The storage is zeroed, elements are assigned in source
-order, and the result is cast to a pointer to the element type.
+order, and the pointer is wrapped in `kovySlice(..., n)`.
 
 Consequences:
 
@@ -93,12 +98,17 @@ Consequences:
 - It is rejected inside a loop, exactly like `alloc`.
 - A nested function declared inside a loop resets the loop context, so an
   array literal inside that nested function is allowed.
-- The array literal expression itself does not grant write permission.
-- Binding the result to a mutable pointer is required for element writes:
-  `int* mut p = [1, 2]` and then `#p = 3`.
+- The array literal expression itself does not grant write permission. Bind it
+  to a `mut` slice to write through the view:
 
-Returning the pointer is currently accepted even though the storage belongs to
-the returning function's stack frame. See
+```kovy
+int[] mut a = [1, 2, 3]
+a[1] = 20
+#(a.data + 2) = 30
+```
+
+Returning the slice is checked by lifetime analysis: it points into the
+returning function's stack frame. See
 [SEM-PTR-LIFETIME](pointers.md#SEM-PTR-LIFETIME).
 
 ## Nested literals
@@ -107,17 +117,23 @@ the returning function's stack frame. See
 ### Nested literals
 
 Array literals may contain array literals. The inner literal's type is a
-pointer, so the outer element type is that pointer type:
+slice, so the outer element type is that slice type:
 
 ```kovy
-int* row0 = [1, 2]
-int* row1 = [3, 4]
-int** rows = [row0, row1]
+int[] row0 = [1, 2]
+int[] row1 = [3, 4]
+int[][] rows = [row0, row1]
 ```
 
 An inline nesting such as `[[1, 2], [3, 4]]` is parsed and type-checked the
 same way; each inner allocation is performed before the outer allocation is
 filled.
+
+```kovy
+int[][] mut grid = [[1, 2], [3, 4]]
+grid[1][0] = 9
+int value = grid[1][0]
+```
 
 ## Function values
 
@@ -130,8 +146,8 @@ Function values can be elements:
 void hello():
   int x = 1
 
-void()* handlers = [hello]
-(#(handlers + 0))()
+void()[] handlers = [hello]
+handlers[0]()
 ```
 
 The generated array-literal helper assigns each element through a typed slot.
@@ -146,9 +162,8 @@ for function elements.
 - Element mismatch: `ERR-errDoesNotFit`.
 - Literal inside a loop: `ERR-errAllocInLoop`; an empty literal in a loop can
   also produce `ERR-errArrayTypeRequired`.
-- No array length or bounds check.
-- No array value assignment, copying, or comparison.
-- No `array` keyword or array type syntax.
+- The literal produces `T[]`, not `T*`. Use `.data` for a pointer.
+- Whole-slice assignment is not supported. Assign elements instead.
 - No heap array; there is no `new[]`.
 
 ## Examples
@@ -156,24 +171,25 @@ for function elements.
 <a id="EX-ARR-BASIC"></a>
 <!-- expect-errors: OK -->
 ```kovy
-int* a = [1, 2, 3]
-int* b = [] of int
-bool* c = [true, false] of bool
-int x = #(a + 1)
+int[] a = [1, 2, 3]
+int[] b = [] of int
+bool[] c = [true, false] of bool
+int x = a[1]
 ```
 
 <a id="EX-ARR-MUTABLE"></a>
 <!-- expect-errors: OK -->
 ```kovy
-int* mut p = [1, 2, 3]
-#p = 10
-#(p + 1) = 20
+int[] mut p = [1, 2, 3]
+p[0] = 10
+p[1] = 20
+#(p.data + 2) = 30
 ```
 
 <a id="EX-ARR-EMPTY"></a>
 <!-- expect-errors: errArrayTypeRequired -->
 ```kovy
-int* p = []
+int[] p = []
 ```
 
 <a id="EX-ARR-LOOP"></a>
@@ -181,14 +197,14 @@ int* p = []
 ```kovy
 int mut i = 0
 while i < 3:
-  int* p = [1, 2]
+  int[] p = [1, 2]
   i = i + 1
 ```
 
 <a id="EX-ARR-MISMATCH"></a>
 <!-- expect-errors: errDoesNotFit -->
 ```kovy
-int* p = [1, true]
+int[] p = [1, true]
 ```
 
 ## Diagnostics
@@ -203,7 +219,7 @@ int* p = [1, true]
 
 - `tests/tSema.nim`: inference, explicit type, empty literal, mismatch, loop
   context, mutable elements
-- `tests/tPtr.nim`: allocation, nested literals, function elements, writes
-  through elements
+- `tests/tPtr.nim`: literal code generation and `.data` conversion
+- `tests/tSlice.nim`: indexing, ranges, fields, and runtime bounds
 - `tests/tLayout.nim`: multi-line arrays, nested arrays, comments inside
   literals, and independent closing-bracket indentation

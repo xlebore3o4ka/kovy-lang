@@ -21,9 +21,9 @@ Syntax error, expected @0, got @1
 | `@1` | actual token description |
 | `@2` | expected syntax fragment |
 
-One emitter branch calls `newError` with no placeholders. Its formatted message
-is therefore truncated to `Syntax error, expected , got ` with an empty
-`Expected syntax:` addinfo. See
+All emitter branches supply the placeholders required by the locale message.
+The `parseFuncDecl` branch names the accepted separators and includes an
+example parameter list. See
 [TRG-errSyntax-missing-comma-parameters](#TRG-errSyntax-missing-comma-parameters).
 
 ## Emitters
@@ -34,8 +34,10 @@ is therefore truncated to `Syntax error, expected , got ` with an empty
 - `parseBlock`: when an inline block is not followed by `EOS`, `EOF`, or
   dedent.
 - `parseFuncDecl`: when a parameter group ends without a comma and the next
-  token is not `)`, `EOF`, or a new parameter type. This call supplies no
-  placeholders and is the malformed-message case.
+  token is not `)`, `EOF`, or a new parameter type. The message names `','` or
+  `')'` as the expected separator and shows an example parameter list. A
+  function declaration in the parameter list is `ERR-errIllformedArgument`
+  instead.
 
 `expect` is used for the colon after `if`/`elif`/`else`/`while`, function
 bodies and function types; `(`, `)`, `[`, `]`; commas in calls, arrays,
@@ -61,7 +63,7 @@ separator after recording the error, so the indented statement is not parsed.
 
 <!-- expect-errors: errSyntax -->
 ```kovy
-int* p = [1, 2
+int[] p = [1, 2
 ```
 
 The array parser reaches `EOF` while expecting `]`. Missing `)` in a grouped
@@ -99,8 +101,8 @@ int f(int a bool b):
 ```
 
 After parameter `a`, the next token is `bool` rather than comma, `)`, or EOF.
-The final `parseFuncDecl` check reports the error with no placeholders, so the
-localized message is truncated. This is current behaviour.
+The final `parseFuncDecl` check reports the expected separator and shows
+`int f(int a, int b)` as the accepted form.
 
 <a id="TRG-errSyntax-bad-name"></a>
 ### TRG-errSyntax-bad-name
@@ -142,6 +144,8 @@ find its identifier. Two syntax errors are produced.
   missing-colon syntax error.
 - An empty indented branch body is accepted; an empty function body with a
   colon is `ERR-errEmptyFunctionBody`.
+- A function declaration inside a parameter list, such as `int a(int b()):`,
+  is `ERR-errIllformedArgument`, not `errSyntax`.
 
 ## Cascades
 
@@ -163,3 +167,4 @@ adds nothing for it.
 - [ERR-errTypeSyntax](errTypeSyntax.md#ERR-errTypeSyntax)
 - [ERR-errExpressionExpected](errExpressionExpected.md#ERR-errExpressionExpected)
 - [ERR-errStatementExpected](errStatementExpected.md#ERR-errStatementExpected)
+- [ERR-errIllformedArgument](errIllformedArgument.md#ERR-errIllformedArgument)

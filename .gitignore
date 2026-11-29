@@ -126,3 +126,7 @@ gitchanges.txt
 /docs-site/site/
 /docs-site/__pycache__/
 __pycache__/
+\!test.kovy
+nimble.develop
+nimble.paths
+nimbledeps

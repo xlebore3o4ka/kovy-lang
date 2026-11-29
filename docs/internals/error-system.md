@@ -117,6 +117,15 @@ file.kovy(7,3) [errDoesNotFit]
 Type `int` does not fit into type `bool`
 ```
 
+### `formatMessage` and `formatAddinfo`
+
+`formatMessage` resolves only the localized message for an error.
+`formatAddinfo` resolves only the optional addinfo, and returns an empty string
+when the locale has no addinfo or when an `errUnknownSymbol` suggestion is
+absent. Both use the same placeholder rules as `formatError` and add no
+source-location decoration. The `--json` renderer uses them so that its
+`message` and `addinfo` fields match the human output exactly.
+
 ## Locale keys
 
 <a id="INT-ERROR-LOCALES"></a>
@@ -126,8 +135,8 @@ Every current `ErrorKind` has a key with the same name. The locale file also
 contains a `FORMAT_INFO` array; it is documentation for translators and is not
 loaded as an error because it has no `message` field.
 
-`errIllformedArgument` has a locale entry but no emitter in `src/`. Its status
-is `declared-not-emitted`.
+Every current `ErrorKind` has a locale entry and at least one emitter in
+`src/`; no kind is `declared-not-emitted`.
 
 ## Status vocabulary
 
@@ -140,9 +149,9 @@ is `declared-not-emitted`.
 | `guarded` | the emitter exists but no source trigger is known |
 | `declared-not-emitted` | the enum value and locale entry exist, but no source code adds it |
 
-No current `ErrorKind` is currently `guarded`: `errAmbiguousCall` has a
-concrete trigger using two overloads with crossed mutable parameters, and
-`errIllformedArgument` is the only declared-not-emitted value.
+No current `ErrorKind` is `guarded` or `declared-not-emitted`:
+`errAmbiguousCall` has a concrete trigger using two overloads with crossed
+mutable parameters, and `errIllformedArgument` has a parser emitter.
 
 ## Adding a new error
 

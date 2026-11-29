@@ -155,6 +155,18 @@
     "message": "Cannot infer the element type of an empty array literal",
     "addinfo": "Add an element or specify the element type with `of T`"
   },
+  "errSubscriptTarget": {
+    "message": "Cannot subscript a value of type @c0",
+    "addinfo": ""
+  },
+  "errSubscriptType": {
+    "message": "Cannot use a value of type @c0 as a subscript",
+    "addinfo": ""
+  },
+  "errUnknownField": {
+    "message": "Type @c0 has no field @q1",
+    "addinfo": ""
+  },
   "errDerefNonPointer": {
     "message": "Cannot dereference a non-pointer value of type @c0",
     "addinfo": ""

@@ -71,11 +71,12 @@ The local pointer `a` still contains the frame-owned allocation cell.
 
 <!-- expect-errors: errReturnLocalPointer -->
 ```kovy
-int* f():
+int[] f():
   return [1, 2, 3]
 ```
 
-An array literal is also frame-owned stack storage.
+An array literal is also frame-owned stack storage. The literal produces a
+slice, and the slice points into the frame that evaluated it.
 
 <a id="TRG-errReturnLocalPointer-address"></a>
 ### TRG-errReturnLocalPointer-address

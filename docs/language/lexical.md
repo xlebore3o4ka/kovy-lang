@@ -108,8 +108,10 @@ The lexer greedily forms a two-character operator when the pair is registered:
 | `tkPercent` | `%` | integer remainder; generated as Nim `mod` |
 | `tkLParen` | `(` | call, grouping, function type |
 | `tkRParen` | `)` | closing |
-| `tkLBracket` | `[` | array literal |
+| `tkLBracket` | `[` | array literal, indexing, slice suffix |
 | `tkRBracket` | `]` | closing |
+| `tkDot` | `.` | field access |
+| `tkDotDot` | `..` | range |
 | `tkComma` | `,` | separators |
 | `tkEquals` | `=` | assignment |
 | `tkColon` | `:` | block introducer |

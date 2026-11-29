@@ -162,62 +162,22 @@ while i < 3:
 """)
     check a.errors.len == 0
 
-suite "array literals":
-  test "allocates and fills an int array":
+suite "array literals produce slices":
+  test "allocates and fills an int slice":
     let a = analyze("""
-int* p = [1, 2, 3]
+int[] p = [1, 2, 3]
 """)
     check a.errors.len == 0
-    check "kovyRuntime.kovyArrayLit(3, int, 1, 2, 3)" in a.generated
+    check "kovySlice(kovyRuntime.kovyArrayLit(3, int, 1, 2, 3), 3)" in a.generated
+    check "KovySlice[int]" in a.generated
 
-  test "uses the explicit element type":
+  test "slice data can be used as a pointer":
     let a = analyze("""
-int* p = [1, 2] of int
+int[] p = [1, 2]
+int* q = p.data
 """)
     check a.errors.len == 0
-    check "kovyRuntime.kovyArrayLit(2, int, 1, 2)" in a.generated
-
-  test "infers bool elements":
-    let a = analyze("""
-bool* p = [true, false]
-""")
-    check a.errors.len == 0
-    check "kovyRuntime.kovyArrayLit(2, bool, true, false)" in a.generated
-
-  test "empty array literal":
-    let a = analyze("""
-int* p = [] of int
-""")
-    check a.errors.len == 0
-    check "kovyRuntime.kovyArrayLit(0, int)" in a.generated
-
-  test "array of function values":
-    let a = analyze("""
-void hello():
-  int mut x = 1
-void()* p = [hello] of void()
-""")
-    check a.errors.len == 0
-    check "kovyRuntime.kovyArrayLit(1, proc (): void, helloza1)" in a.generated
-    check "ptr (proc (): void)" in a.generated
-
-  test "mutable pointer allows writing through an element":
-    let a = analyze("""
-int* mut p = [1, 2]
-#p = 3
-""")
-    check a.errors.len == 0
-    check "var p: ptr int = kovyRuntime.kovyArrayLit(2, int, 1, 2)" in a.generated
-    check "(p)[] = 3" in a.generated
-
-  test "nested array literals":
-    let a = analyze("""
-int** p = [[1, 2], [3, 4]] of int*
-""")
-    check a.errors.len == 0
-    check "kovyRuntime.kovyArrayLit(2, ptr int, " in a.generated
-    check "kovyRuntime.kovyArrayLit(2, int, 1, 2)" in a.generated
-    check "kovyRuntime.kovyArrayLit(2, int, 3, 4)" in a.generated
+    check "let q: ptr int = (p).data" in a.generated
 
 suite "dereference":
   test "mutable pointer variable":

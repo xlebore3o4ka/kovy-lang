@@ -28,6 +28,8 @@ quotes through `Token.mean`.
 | `tkRParen` | `)` | `right-paren ')'` | punctuation |
 | `tkLBracket` | `[` | `left-bracket '['` | punctuation |
 | `tkRBracket` | `]` | `right-bracket ']'` | punctuation |
+| `tkDot` | `.` | `dot operator '.'` | punctuation |
+| `tkDotDot` | `..` | `range operator '..'` | punctuation |
 | `tkComma` | `,` | `comma ','` | punctuation |
 | `tkEquals` | `=` | `equals operator '='` | operator |
 | `tkColon` | `:` | `colon operator ':'` | punctuation |
@@ -67,11 +69,12 @@ quotes through `Token.mean`.
 The lexer registers these exact spellings in `operatorsTable`:
 
 ```text
-;  +  -  *  /  %  (  )  [  ]  ,  =  >  <  >=  <=  ==  !=  !  :  #
+;  +  -  *  /  %  (  )  [  ]  .  ..  ,  =  >  <  >=  <=  ==  !=  !  :  #
 ```
 
-`>=`, `<=`, `==`, and `!=` are recognized greedily. There is no `&`, `|`,
-`^`, `~`, `@`, or string/character quoting token.
+`>=`, `<=`, `==`, `!=`, and `..` are recognized greedily. A single `.` is
+`tkDot`; two dots are `tkDotDot`. There is no `&`, `|`, `^`, `~`, `@`, or
+string/character quoting token.
 
 <a id="REF-TOKENS-STRUCTURAL"></a>
 ## Structural tokens
@@ -93,6 +96,9 @@ The lexer registers these exact spellings in `operatorsTable`:
 | `tkPlus`, `tkMinus`, `tkNot`, `tkHash`, `tkAddr` | unary expressions |
 | `tkLParen`, `tkComma`, `tkRParen` | calls, grouping, parameters, function types |
 | `tkLBracket`, `tkRBracket`, `tkComma`, `tkOf` | array literals |
+| `tkLBracket`, `tkRBracket` | indexing, ranges, and the `[]` type suffix |
+| `tkDotDot` | range expression `s[a..b]` |
+| `tkDot` | field access `s.data`, `s.len` |
 | `tkEquals` | assignment and parameter defaults |
 | `tkColon` | block introducer |
 | `tkStar` | pointer type suffix and multiplication |

@@ -22,7 +22,7 @@ around `of T`.
 
 - `Sema.visit(ArrayLit)`: the literal has no explicit `of T` and zero elements.
 
-The declared variable type does not participate. `bool* p = []` still fails
+The declared variable type does not participate. `bool[] p = []` still fails
 because the literal itself has no element to infer from; `[] of bool` succeeds.
 
 ## Triggers
@@ -32,7 +32,7 @@ because the literal itself has no element to infer from; `[] of bool` succeeds.
 
 <!-- expect-errors: errArrayTypeRequired -->
 ```kovy
-int* p = []
+int[] p = []
 ```
 
 No explicit element type and no elements.
@@ -42,10 +42,10 @@ No explicit element type and no elements.
 
 <!-- expect-errors: errArrayTypeRequired -->
 ```kovy
-bool* p = []
+bool[] p = []
 ```
 
-The declared pointer type is not used for inference, so this fails the same
+The declared slice type is not used for inference, so this fails the same
 way.
 
 <a id="TRG-errArrayTypeRequired-in-loop"></a>
@@ -54,7 +54,7 @@ way.
 <!-- expect-errors: errAllocInLoop, errArrayTypeRequired -->
 ```kovy
 while true:
-  int* p = []
+  int[] p = []
   break
 ```
 
@@ -65,7 +65,7 @@ The loop check runs first; the empty literal check follows.
 
 <!-- expect-errors: OK -->
 ```kovy
-int* p = [] of int
+int[] p = [] of int
 ```
 
 This near miss is accepted: an explicit element type supplies the information
@@ -87,12 +87,13 @@ the empty literal lacks.
 The literal returns `typeError`, suppressing an enclosing `errDoesNotFit`.
 Code generation is not reached by the documented test driver when this error
 exists. For a valid empty literal with an explicit type, nimgen emits an
-`array[0, T]` allocation and returns a pointer to the zero-length storage.
+`array[0, T]` allocation and wraps it in a zero-length `KovySlice[T]`.
 
 ## Tests
 
 - `tests/tSema.nim`: empty array literals and explicit element types
 - `tests/tPtr.nim`: array literal element types
+- `tests/tSlice.nim`: array literals produce slices
 
 ## Related
 

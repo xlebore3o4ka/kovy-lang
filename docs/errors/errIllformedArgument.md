@@ -2,17 +2,10 @@
 
 <!-- doc-id: ERR-errIllformedArgument -->
 <!-- kind: errIllformedArgument -->
-<!-- status: declared-not-emitted -->
-<!-- phase: none -->
+<!-- status: emitted -->
+<!-- phase: parser -->
 
 <a id="ERR-errIllformedArgument"></a>
-## Status
-
-`declared-not-emitted`.
-
-The enum value and locale entry exist, but no code in `src/` constructs this
-error. There is no source program that reaches it in the current compiler.
-
 ## Message
 
 Locale key: `errIllformedArgument`.
@@ -25,44 +18,60 @@ No placeholders and no addinfo.
 
 ## Emitters
 
-None. Searching `src/` for `errIllformedArgument` finds only:
+- `parseFuncDecl` in `src/parser/parser.nim`: after a parameter name, when the
+  next token is `(`. This is the shape of a function declaration such as
+  `int b()`, not a symbol declaration such as `int b`.
 
-- the enum declaration in `src/errors.nim`;
-- the locale object in `src/error_locales/en.json`.
-
-No lexer, parser, sema, nimgen, or driver code calls `newError` with this
-kind.
+The parser reports the error on the `(` token and replaces the malformed
+parameter with an invalid statement. A missing comma between parameters is a
+different diagnostic, `ERR-errSyntax`.
 
 ## Triggers
 
-None are possible in the current implementation. This page deliberately has
-no `TRG-*` section; a fabricated reproducer would not be executable.
+<a id="TRG-errIllformedArgument-function-parameter"></a>
+### TRG-errIllformedArgument-function-parameter
+
+<!-- expect-errors: errIllformedArgument -->
+```kovy
+int a(int b()):
+  return 0
+```
+
+The parameter list contains `int b()`, which a reader can mistake for a
+function declaration. A parameter is a symbol declaration: the type comes
+first and the name follows. To declare a function-typed parameter, write the
+function type before the name:
+
+<!-- expect-errors: OK -->
+```kovy
+int a(int() b):
+  return 0
+```
 
 ## Near misses
 
-Conditions that might look related produce other errors:
-
-- A function value passed where a non-function is expected usually produces a
-  type or argument mismatch.
-- A malformed parameter is a parser error such as `ERR-errSyntax`.
-- A duplicate function name is `ERR-errFuncRedefinition`.
+- `int a(int b bool c):` has a missing comma and produces `ERR-errSyntax`, not
+  this error.
+- A malformed parameter type produces `ERR-errTypeSyntax`.
+- A default parameter value is accepted by the parser and rejected by sema as
+  `ERR-errDefaultForbidden`.
+- A duplicate parameter name is reported as `ERR-errRedeclaration`.
 
 ## Cascades
 
-None, because the error is never added.
+None: the branch returns an invalid statement, and parser recovery skips to the
+next statement separator. Sema normally adds nothing for the invalid node.
 
-## Maintenance
+## Tests
 
-If an emitter is added:
-
-1. Change the status to `emitted`.
-2. Add the exact emitter location.
-3. Add at least one `TRG-*` reproducer with an `expect-errors` marker.
-4. Update `docs/errors/index.md` and `docs/_meta/coverage.md`.
+- `tests/tFunc.nim`: "function declaration in a parameter list is rejected".
 
 ## Related
 
 - [KOVY-ERRORS-INDEX](index.md#KOVY-ERRORS-INDEX)
+- [SYN-FUNC-PARAMS](../language/functions.md#SYN-FUNC-PARAMS)
 - [INT-ERROR-STATUS](../internals/error-system.md#INT-ERROR-STATUS)
 - [ERR-errSyntax](errSyntax.md#ERR-errSyntax)
-- [ERR-errFuncRedefinition](errFuncRedefinition.md#ERR-errFuncRedefinition)
+- [ERR-errTypeSyntax](errTypeSyntax.md#ERR-errTypeSyntax)
+- [ERR-errDefaultForbidden](errDefaultForbidden.md#ERR-errDefaultForbidden)
+- [ERR-errRedeclaration](errRedeclaration.md#ERR-errRedeclaration)

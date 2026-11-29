@@ -41,7 +41,7 @@ proc suggestion(analysis: Analysis): string =
 suite "array literals":
   test "infers the element type from the first element":
     let a = analyze("""
-int* p = [1, 2, 3]
+int[] p = [1, 2, 3]
 """)
     check a.errors.len == 0
     let decl = Decl(Block(a.tree).stmts[0])
@@ -51,7 +51,7 @@ int* p = [1, 2, 3]
 
   test "infers bool elements":
     let a = analyze("""
-bool* p = [true, false]
+bool[] p = [true, false]
 """)
     check a.errors.len == 0
     let decl = Decl(Block(a.tree).stmts[0])
@@ -60,7 +60,7 @@ bool* p = [true, false]
 
   test "uses the explicit element type":
     let a = analyze("""
-int* p = [1, 2] of int
+int[] p = [1, 2] of int
 """)
     check a.errors.len == 0
     let decl = Decl(Block(a.tree).stmts[0])
@@ -70,31 +70,31 @@ int* p = [1, 2] of int
 
   test "empty literal with an explicit element type":
     let a = analyze("""
-int* p = [] of int
+int[] p = [] of int
 """)
     check a.errors.len == 0
 
   test "empty literal without an element type is rejected":
     let a = analyze("""
-int* p = []
+int[] p = []
 """)
     check kinds(a) == @[errArrayTypeRequired]
 
   test "mismatched elements are rejected":
     let a = analyze("""
-int* p = [1, true]
+int[] p = [1, true]
 """)
     check kinds(a) == @[errDoesNotFit]
 
   test "mismatched elements are rejected with an explicit type":
     let a = analyze("""
-int* p = [1, true] of int
+int[] p = [1, true] of int
 """)
     check kinds(a) == @[errDoesNotFit]
 
   test "void element type is rejected":
     let a = analyze("""
-int* p = [] of void
+int[] p = [] of void
 """)
     check kinds(a) == @[errAllocVoid]
 
@@ -102,14 +102,14 @@ int* p = [] of void
     let a = analyze("""
 void f():
   int x = 1
-int* p = [f()]
+int[] p = [f()]
 """)
     check kinds(a) == @[errAllocVoid]
 
   test "mutable elements are read as values":
     let a = analyze("""
 int mut x = 1
-int* p = [x]
+int[] p = [x]
 """)
     check a.errors.len == 0
     let decl = Decl(Block(a.tree).stmts[1])
@@ -120,7 +120,7 @@ int* p = [x]
     let a = analyze("""
 int mut i = 0
 while i < 3:
-  int* p = [1, 2]
+  int[] p = [1, 2]
   i = i + 1
 """)
     check kinds(a) == @[errAllocInLoop]
@@ -130,7 +130,7 @@ while i < 3:
 int mut i = 0
 while i < 3:
   void inner():
-    int* p = [1, 2]
+    int[] p = [1, 2]
   inner()
   i = i + 1
 """)

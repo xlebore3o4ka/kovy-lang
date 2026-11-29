@@ -32,9 +32,16 @@ and, for expressions, a semantic `grantsWrite` flag.
 | `nkCall` | `Call` | `Expr` | `value`, `arguments`, `resolvedOverloadId`, `isVoidCall` |
 | `nkAlloc` | `Alloc` | `Expr` | `count`, `elemType` |
 | `nkArrayLit` | `ArrayLit` | `Expr` | `elements`, `hasElemType`, `elemType` |
+| `nkIndex` | `Index` | `Expr` | `target`, `index` |
+| `nkSlice` | `SliceExpr` | `Expr` | `target`, `start`, `finish` |
+| `nkField` | `Field` | `Expr` | `target`, `field: Token` |
 
-`Expr` adds `grantsWrite*: bool`, a sema result used for pointer write
-permission. `Stmt` adds no fields.
+`Expr` adds `grantsWrite*: bool`, a sema result used for pointer and slice
+write permission. `Stmt` adds no fields.
+
+`nkIndex` is slice-only. `nkSlice` applies to slices and pointers. `nkField` is
+currently used only for the slice fields `data` and `len`; it is the extension
+point for future structs.
 
 ## Declarations
 
@@ -72,6 +79,9 @@ name. This lets each parameter have its own token and default value.
 | `FuncDecl.overloadId` | sema | generated global function id, 0 for nested |
 | `ArrayLit.elemType` | parser or sema | explicit or inferred element type |
 | `Alloc.elemType` | parser | allocation element type |
+| `Index.grantsWrite` | sema | target grants write access |
+| `SliceExpr.grantsWrite` | sema | target grants write access |
+| `Field.grantsWrite` | sema | `data` on a writable slice grants write access; `len` never does |
 
 The parser initially leaves `grantsWrite`, `resolvedOverloadId`, and
 `isVoidCall` at their default `false`/`0` values.
@@ -100,7 +110,10 @@ visited.
   space after the keyword, other unary operators do not;
 - calls print `callee(arg, ...)`;
 - `alloc` prints `alloc <count> of <type>`;
-- array literals print `[a, b]` with ` of T` only when explicitly written.
+- array literals print `[a, b]` with ` of T` only when explicitly written;
+- index prints `target[index]`, a range prints `target[start..finish]`, and a
+  field prints `target.field`; a postfix base that is binary, unary, or `alloc`
+  is parenthesized.
 
 `Stmt.toStr` prints blocks as `{stmt; stmt}`, declarations as
 `type name = value, ...`, and function declarations as

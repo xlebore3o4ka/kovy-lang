@@ -4,10 +4,6 @@ import visitors/[sema, nimgen]
 import std/[os]
 
 let source = """
-int add(int a, b):
-  return a + b
-
-int c = add(1, 2)
 """
 
 let errCtx = newErrorContext(currentSourcePath().parentDir() / "error_locales" / "en.json")
@@ -35,8 +31,13 @@ block process:
 
     # Done.
 
-    let ng = newNimgen()
-    echo ng.emit(codeAst)
+    let ng = newNimgen(errCtx)
+    let generated = ng.emit(codeAst)
+
+    if errCtx.hasErrors():
+      break successfulness
+
+    echo generated
 
     break process
 

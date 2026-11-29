@@ -42,7 +42,7 @@ proc kinds(analysis: Analysis): seq[ErrorKind] =
 suite "layout inside groups":
   test "the multi-line nested array example parses":
     let a = parseOnly("""
-int* lines = [
+int[] lines = [
     [0,0, 1,0, 2,0],
     [0,1, 1,1, 2,1],
     [0,2, 1,2, 2,2],
@@ -57,13 +57,13 @@ int* lines = [
 
   test "a semantically valid multi-line nested array compiles":
     let a = analyze("""
-int** lines = [
+int[][] lines = [
   [0, 0],
   [1, 1],
 ]
 """)
     check a.errors.len == 0
-    check "kovyRuntime.kovyArrayLit(2, ptr int" in a.generated
+    check "kovyRuntime.kovyArrayLit(2, kovyRuntime.KovySlice[int]" in a.generated
 
   test "multi-line call arguments":
     let a = analyze("""
@@ -99,7 +99,7 @@ bool ok = (
   test "closing bracket may outdent past a block":
     let a = analyze("""
 if true:
-  int* p = [
+  int[] p = [
     1,
     2
 ]
@@ -109,20 +109,20 @@ if true:
 
   test "newlines do not replace commas":
     let a = parseOnly("""
-int* p = [1
+int[] p = [1
 2]
 """)
     check errSyntax in kinds(a)
 
   test "an explicit semicolon inside a group is still an EOS":
     let a = parseOnly("""
-int* p = [1; 2]
+int[] p = [1; 2]
 """)
     check errSyntax in kinds(a)
 
   test "comments and blank lines inside a group are trivia":
     let a = analyze("""
-int* p = [
+int[] p = [
   -- first
 
   1,
@@ -133,7 +133,7 @@ int* p = [
     check a.errors.len == 0
 
   test "tabs and spaces inside a group do not affect indentation":
-    let a = analyze("int* p = [\n\t1,\n    2\n  ]\nint x = 1\n")
+    let a = analyze("int[] p = [\n\t1,\n    2\n  ]\nint x = 1\n")
     check a.errors.len == 0
 
   test "indentation outside groups is still checked":

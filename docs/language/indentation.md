@@ -86,7 +86,7 @@ The block indentation stack is left untouched, so a closing delimiter may be
 indented independently of the enclosing block:
 
 ```kovy
-int** lines = [
+int[][] lines = [
     [0, 0, 1, 0],
     [0, 1, 1, 1],
   ]

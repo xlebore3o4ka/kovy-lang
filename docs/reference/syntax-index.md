@@ -39,9 +39,10 @@ means adding a `SYN-*` section and one row here.
 
 | ID | Construct | Page |
 |---|---|---|
-| `SYN-TYPE-SYNTAX` | `int`, `bool`, `void`, pointers, function types | [types](../language/types.md#SYN-TYPE-SYNTAX) |
+| `SYN-TYPE-SYNTAX` | `int`, `bool`, `void`, pointers, slices, function types | [types](../language/types.md#SYN-TYPE-SYNTAX) |
 | `SYN-MUT` | `mut` positions | [mutability](../language/mutability.md#SYN-MUT) |
 | `SYN-PTR-TYPE` | pointer type suffix `T*` | [pointers](../language/pointers.md#SYN-PTR-TYPE) |
+| `SYN-TYPE-SLICE` | slice type suffix `T[]` | [types](../language/types.md#SYN-TYPE-SLICE) |
 
 <a id="REF-SYNTAX-DECLARATIONS"></a>
 ## Declarations and functions
@@ -74,6 +75,7 @@ means adding a `SYN-*` section and one row here.
 | `SYN-EXPR-LITERAL` | number and boolean literals | [expressions](../language/expressions.md#SYN-EXPR-LITERAL) |
 | `SYN-EXPR-SYMBOL` | symbol references | [expressions](../language/expressions.md#SYN-EXPR-SYMBOL) |
 | `SYN-EXPR-CALL` | postfix calls | [expressions](../language/expressions.md#SYN-EXPR-CALL) |
+| `SYN-EXPR-POSTFIX` | index, range, and field suffixes | [expressions](../language/expressions.md#SYN-EXPR-POSTFIX) |
 | `SYN-EXPR-UNARY` | unary `+`, `-`, `not`, `#`, `addr` | [expressions](../language/expressions.md#SYN-EXPR-UNARY) |
 | `SYN-EXPR-BINARY` | binary and boolean operators | [expressions](../language/expressions.md#SYN-EXPR-BINARY) |
 | `SYN-EXPR-ASSIGN` | assignment expression | [expressions](../language/expressions.md#SYN-EXPR-ASSIGN) |
@@ -81,6 +83,8 @@ means adding a `SYN-*` section and one row here.
 | `SYN-PTR-DEREF` | `#expr` | [pointers](../language/pointers.md#SYN-PTR-DEREF) |
 | `SYN-PTR-ADDR` | `addr expr` | [pointers](../language/pointers.md#SYN-PTR-ADDR) |
 | `SYN-ARRAY-LITERAL` | array literal with optional `of T` | [arrays](../language/arrays.md#SYN-ARRAY-LITERAL) |
+| `SYN-SLICE-INDEX` | slice index expression `s[i]` | [slices](../language/slices.md#SYN-SLICE-INDEX) |
+| `SYN-SLICE-RANGE` | slice and pointer range `s[a..b]` | [slices](../language/slices.md#SYN-SLICE-RANGE) |
 
 <a id="REF-SYNTAX-TABLES"></a>
 ## Related reference tables

@@ -25,6 +25,9 @@ type
     nkCall
     nkAlloc
     nkArrayLit
+    nkIndex
+    nkSlice
+    nkField
 
   Node* = ref object of RootObj
     kind*: NodeKind
@@ -90,6 +93,16 @@ type
     elements*: seq[Expr]
     hasElemType*: bool         # an explicit `of T` was written
     elemType*: Type            # element type from `of T`
+  Index* = ref object of Expr
+    target*: Expr
+    index*: Expr
+  SliceExpr* = ref object of Expr
+    target*: Expr
+    start*: Expr
+    finish*: Expr
+  Field* = ref object of Expr
+    target*: Expr
+    field*: Token
 
 proc newInvalidStmt*(token: Token): Stmt =
   InvalidStmt(kind: nkInvalid, token: token)
@@ -192,11 +205,27 @@ proc newArrayLit*(token: Token, elements: seq[Expr]): ArrayLit =
 proc newArrayLit*(token: Token, elements: seq[Expr], elemType: Type): ArrayLit =
   newArrayLit(token, elements, elemType, true)
 
+proc newIndex*(token: Token, target, index: Expr): Index =
+  Index(kind: nkIndex, token: token, target: target, index: index)
+
+proc newSlice*(token: Token, target, start, finish: Expr): SliceExpr =
+  SliceExpr(kind: nkSlice, token: token, target: target, start: start,
+            finish: finish)
+
+proc newField*(token: Token, target: Expr, field: Token): Field =
+  Field(kind: nkField, token: token, target: target, field: field)
+
 proc addElif*(s: var seq[tuple[cond: Expr, elifThen: Block]],
               cond: Expr, elifThen: Block) =
   s.add((cond: cond, elifThen: elifThen))
 
 proc toStr*(expr: Expr): string
+
+proc postfixBaseToStr(expr: Expr): string =
+  if expr.kind in {nkBinary, nkUnary, nkAlloc}:
+    "(" & expr.toStr & ")"
+  else:
+    expr.toStr
 
 proc binaryToStr(l, r: Expr, token: Token): string =
   let ls = if l.kind == nkBinary: "(" & l.toStr & ")" else: l.toStr
@@ -231,6 +260,15 @@ proc toStr*(expr: Expr): string =
     let a = ArrayLit(expr)
     "[" & a.elements.mapIt(it.toStr).join(", ") & "]" &
       (if a.hasElemType: " of " & a.elemType.toStr else: "")
+  of nkIndex:
+    let i = Index(expr)
+    postfixBaseToStr(i.target) & "[" & i.index.toStr & "]"
+  of nkSlice:
+    let s = SliceExpr(expr)
+    postfixBaseToStr(s.target) & "[" & s.start.toStr & ".." &
+      s.finish.toStr & "]"
+  of nkField:
+    postfixBaseToStr(Field(expr).target) & "." & Field(expr).field.lexeme
   else: ""
 
 proc toStr*(stmt: Stmt): string =

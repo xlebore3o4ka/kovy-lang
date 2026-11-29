@@ -87,4 +87,4 @@ wr(bytecode, i, HALT)
 while pc < i:
   step(bytecode, stack, pc, sp)
 
-int a = #stack
+assert(#stack == 700)

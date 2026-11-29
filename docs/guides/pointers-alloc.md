@@ -199,8 +199,9 @@ void* p
 ## Lifetime checking
 
 `alloc`, array literals, and locals live in the stack frame that creates them.
-The compiler's `lifetime` phase rejects a reference that can outlive that
-frame. Returning the address of a local is therefore an error:
+Array literals produce slices, so slices are subject to the same rule. The
+compiler's `lifetime` phase rejects a reference that can outlive that frame.
+Returning the address of a local is therefore an error:
 
 <!-- expect-errors: errReturnLocalPointer -->
 ```kovy
@@ -219,5 +220,6 @@ reports `ERR-errUnknownLifetime` instead of guessing. See
 ## Next steps
 
 - [Pointer semantics](../language/pointers.md#KOVY-POINTERS)
+- [Slices](../language/slices.md#KOVY-SLICES)
 - [Mutability](../language/mutability.md#KOVY-MUTABILITY)
 - [Arrays](arrays.md#KOVY-GUIDE-ARRAYS)

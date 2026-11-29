@@ -16,6 +16,7 @@ function type argument type.
 ```kovy
 int mut value = 1
 int* mut p = alloc 1 of int
+int[] mut values = [1, 2]
 int f(int mut x):
   x = x + 1
   return x
@@ -62,9 +63,45 @@ Sema annotates each expression with `grantsWrite`. The rules are:
 | dereference `#x` | `x.grantsWrite` |
 | address-of `addr x` | false; the resulting pointer is not writable by itself |
 | `alloc ...` | false |
-| array literal | false |
+| array literal | false; the literal itself is not writable |
+| index `s[i]` | target's `grantsWrite` |
+| range `s[a..b]` | target's `grantsWrite` |
+| field `s.data` | target's `grantsWrite` |
+| field `s.len` | false |
 | call | true only when the function return type is mutable |
 | number, bool, other unary/binary | false |
+
+Indexing a mutable slice returns a mutable element, so `s[i] = v` is legal
+only when `s` is declared `mut`:
+
+<!-- expect-errors: OK -->
+```kovy
+int[] mut s = [1, 2]
+s[0] = 5
+```
+
+<!-- expect-errors: errImmutableAssignment -->
+```kovy
+int[] s = [1, 2]
+s[0] = 5
+```
+
+The fields themselves are never assignable, even on a mutable slice:
+
+<!-- expect-errors: errImmutableAssignment -->
+```kovy
+int[] mut s = [1, 2]
+s.len = 3
+```
+
+`data` carries write permission, so a writable slice can write through the
+pointer:
+
+<!-- expect-errors: OK -->
+```kovy
+int[] mut s = [1, 2]
+#(s.data + 1) = 5
+```
 
 A write through a pointer requires the dereferenced expression to have a
 mutable type. Because `#x` is mutable only when `x.grantsWrite` is true, an

@@ -33,7 +33,9 @@ exact typing rule in sema.
 | `=` | `tkEquals` | assignment | right | mutable inner type |
 | `:` | `tkColon` | block introducer | n/a | statement structure |
 | `(` `)` | `tkLParen`, `tkRParen` | grouping, call, type | n/a | grouping/call/type |
-| `[` `]` | `tkLBracket`, `tkRBracket` | array literal | n/a | pointer to element type |
+| `[` `]` | `tkLBracket`, `tkRBracket` | array literal, index, range, type suffix | n/a | slice `T[]`, element, or sub-slice |
+| `..` | `tkDotDot` | range | n/a | slice of the target's element type |
+| `.` | `tkDot` | field access | n/a | `T*` for `data`, `int` for `len` |
 | `,` | `tkComma` | list separator | n/a | none |
 | `;` | `tkEOS` | statement separator | n/a | statement structure |
 | `!` | `tkBang` | token only | n/a | no production |
@@ -96,7 +98,8 @@ There is no `+=`, `-=`, `*=`, `/=`, `++`, or `--`. Write `x = x + 1`.
 
 `*` is ambiguous with multiplication; the parser decides by position. In a
 type expression it is a postfix pointer constructor: `int*`, `int**`,
-`int(bool)*`. `(` `)` in a type expression form a function type:
+`int(bool)*`. `[]` is a postfix slice constructor: `int[]`, `int[][]`,
+`int[]*`. `(` `)` in a type expression form a function type:
 `R(A, B)`. `mut` is part of the argument type inside a function type, as in
 `int(mut int)`.
 

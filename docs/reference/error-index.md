@@ -4,7 +4,7 @@
 <!-- status: current -->
 
 <a id="REF-ERROR-INDEX"></a>
-This is the complete cross-reference for the 44 current `ErrorKind` values.
+This is the complete cross-reference for the 47 current `ErrorKind` values.
 Each kind has exactly one page under `docs/errors/` and one row in
 [the error catalogue](../errors/index.md#KOVY-ERRORS-INDEX). The authoritative
 enum is `src/errors.nim`; exact message text comes from
@@ -38,7 +38,7 @@ locale entry but no call to `newError` anywhere in `src/`.
 | `errForwardOutsideGlobal` | sema | emitted | 3 | `Forward declaration of @q0 is only allowed at global scope` | [page](../errors/errForwardOutsideGlobal.md#ERR-errForwardOutsideGlobal) |
 | `errFuncRedefinition` | sema | emitted | 6 | `Function @q0 is already declared` | [page](../errors/errFuncRedefinition.md#ERR-errFuncRedefinition) |
 | `errFuncSignatureMismatch` | sema | emitted | 3 | `Definition of @q0 does not match its forward declaration` | [page](../errors/errFuncSignatureMismatch.md#ERR-errFuncSignatureMismatch) |
-| `errIllformedArgument` | none | declared-not-emitted | 0 | `The argument must be a valid symbol declaration, not a function.` | [page](../errors/errIllformedArgument.md#ERR-errIllformedArgument) |
+| `errIllformedArgument` | parser | emitted | 1 | `The argument must be a valid symbol declaration, not a function.` | [page](../errors/errIllformedArgument.md#ERR-errIllformedArgument) |
 | `errImmutableAssignment` | sema | emitted | 7 | `Cannot assign a value to an immutable expression` | [page](../errors/errImmutableAssignment.md#ERR-errImmutableAssignment) |
 | `errImmutableReturn` | sema | emitted | 3 | `Cannot return an immutable value from a mutable function` | [page](../errors/errImmutableReturn.md#ERR-errImmutableReturn) |
 | `errIndent` | lexer, parser | emitted | 4 | `Invalid indentation` | [page](../errors/errIndent.md#ERR-errIndent) |
@@ -53,10 +53,13 @@ locale entry but no call to `newError` anywhere in `src/`.
 | `errReturnValueExpected` | sema | emitted | 3 | `Expected return value of type @c0` | [page](../errors/errReturnValueExpected.md#ERR-errReturnValueExpected) |
 | `errStatementExpected` | parser | emitted | 4 | `@0 is not a statement` | [page](../errors/errStatementExpected.md#ERR-errStatementExpected) |
 | `errStoreLocalPointer` | lifetime | emitted | 3 | `Cannot store a reference to memory that does not outlive the destination` | [page](../errors/errStoreLocalPointer.md#ERR-errStoreLocalPointer) |
+| `errSubscriptTarget` | sema | emitted | 3 | `Cannot subscript a value of type @c0` | [page](../errors/errSubscriptTarget.md#ERR-errSubscriptTarget) |
+| `errSubscriptType` | sema | emitted | 3 | `Cannot use a value of type @c0 as a subscript` | [page](../errors/errSubscriptType.md#ERR-errSubscriptType) |
 | `errSyntax` | parser | emitted | 8 | `Syntax error, expected @0, got @1` | [page](../errors/errSyntax.md#ERR-errSyntax) |
 | `errTypeSyntax` | parser | emitted | 4 | `Syntax error for a type` | [page](../errors/errTypeSyntax.md#ERR-errTypeSyntax) |
 | `errUnaryMismatch` | sema | emitted | 4 | `Unary type mismatch for @0 with type @1` | [page](../errors/errUnaryMismatch.md#ERR-errUnaryMismatch) |
 | `errUnknownCharacter` | lexer | emitted | 2 | `Unknown character: @q0` | [page](../errors/errUnknownCharacter.md#ERR-errUnknownCharacter) |
+| `errUnknownField` | sema | emitted | 3 | `Type @c0 has no field @q1` | [page](../errors/errUnknownField.md#ERR-errUnknownField) |
 | `errUnknownLifetime` | lifetime | emitted | 3 | `Cannot prove that this reference outlives its use` | [page](../errors/errUnknownLifetime.md#ERR-errUnknownLifetime) |
 | `errUnknownSymbol` | sema | emitted | 5 | `Unknown symbol: @q0` | [page](../errors/errUnknownSymbol.md#ERR-errUnknownSymbol) |
 | `errUnreachableCode` | sema | emitted | 6 | `Unreachable code from line @0 to line @1` | [page](../errors/errUnreachableCode.md#ERR-errUnreachableCode) |
@@ -71,12 +74,11 @@ locale entry but no call to `newError` anywhere in `src/`.
 |---|---|
 | lexer | `errUnknownCharacter` |
 | lexer, parser | `errIndent` |
-| parser | `errSyntax`, `errTypeSyntax`, `errExpressionExpected`, `errStatementExpected`, `errRedeclaration`, `errEmptyFunctionBody` |
-| sema | the remaining 31 emitted sema kinds |
-| sema/finalize | `errUnresolvedForward` |
+| parser | `errSyntax`, `errTypeSyntax`, `errExpressionExpected`, `errStatementExpected`, `errRedeclaration`, `errEmptyFunctionBody`, `errIllformedArgument` |
+| sema | the remaining 29 emitted sema kinds |
 | lifetime | `errReturnLocalPointer`, `errStoreLocalPointer`, `errArgLifetimeEscape`, `errUnknownLifetime` |
+| sema/finalize | `errUnresolvedForward` |
 | nimgen | `errNonConcreteType` |
-| none | `errIllformedArgument` |
 
 `errRedeclaration` is listed as parser and sema because the parser detects a
 duplicate name inside one declaration group, while sema detects all other
@@ -89,9 +91,9 @@ machine or by the parser's block expectations.
 - Exactly one page exists per enum value.
 - Exactly one row exists here per enum value.
 - Exactly one row exists in `_meta/coverage.md` per enum value.
-- `errIllformedArgument` is the only `declared-not-emitted` kind.
-- No kind is currently `guarded`: `errAmbiguousCall` has a reproducible
-  trigger and is `emitted`.
+- No kind is currently `declared-not-emitted` or `guarded`:
+  `errIllformedArgument` now has a parser emitter, `errAmbiguousCall` has a
+  reproducible trigger, and every other kind is `emitted`.
 - Error ordering within one program is source order for lex/parse/sema
   diagnostics; `finalize` diagnostics (`errUnresolvedForward`) come next;
   `lifetime` diagnostics appear after `finalize`; nimgen diagnostics appear

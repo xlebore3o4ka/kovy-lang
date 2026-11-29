@@ -166,6 +166,37 @@ The following forms are accepted:
 - The generated runtime scales offsets by `sizeof(T)`; see
   [INT-RUNTIME-PTR-ARITH](../internals/runtime.md#INT-RUNTIME-PTR-ARITH).
 
+## Pointers and slices
+
+<a id="SEM-PTR-SLICES"></a>
+### Converting between pointers and slices
+
+A pointer has no `[]` operator. Element access uses arithmetic and `#`:
+
+```kovy
+int* mut p = alloc 3 of int
+#(p + 1) = 20
+int second = #(p + 1)
+```
+
+A range turns a pointer into a slice:
+
+```kovy
+int* p = alloc 4 of int
+int[] s = p[0..4]
+```
+
+A slice turns into a pointer through its `data` field:
+
+```kovy
+int[] s = [10, 20, 30]
+int* p = s.data
+```
+
+The conversions are explicit and never implicit. `p[0]` on a pointer is
+`ERR-errSubscriptTarget`; `int* p = [1, 2]` is `ERR-errDoesNotFit`. See
+[KOVY-SLICES](slices.md#KOVY-SLICES).
+
 ## Function pointers
 
 <a id="SEM-PTR-FUNCTION"></a>
@@ -200,6 +231,12 @@ pointer value is a set of abstract cells, and every cell has an owner:
 | global | top-level variables, globals, top-level `alloc` and array literals |
 | frame `f` | locals, parameters, `alloc`, and array literals in `f` |
 | caller `f,i` | memory reached through parameter `i` of `f` |
+
+Slices are reference values too: a slice carries a pointer into its backing
+storage. Creating a slice from an array literal, a pointer, or another slice
+preserves that provenance, and `.data`/ranges propagate it. Returning a local
+slice or storing one into longer-lived memory is rejected by the same rules.
+See [INT-LIFETIME](../internals/lifetime.md#INT-LIFETIME).
 
 A reference escapes when it is returned, stored where it can outlive its
 storage, or passed to a callee that may keep it. The analysis then reports:
@@ -288,8 +325,9 @@ borrow checker and does not add region annotations or explicit lifetimes.
 ## Other current rules
 
 <a id="SEM-PTR-RULES"></a>
-- There is no null pointer literal, pointer comparison, bounds checking, or
-  pointer-to-integer cast syntax.
+- There is no null pointer literal, pointer comparison, pointer bounds
+  checking, or pointer-to-integer cast syntax. Slice indexing and ranges are
+  bounds-checked at runtime; pointer arithmetic is not.
 - A `void*` value is not concrete for code generation; see
   [ERR-errNonConcreteType](../errors/errNonConcreteType.md#ERR-errNonConcreteType).
 - Allocation inside a loop is rejected even when the allocation is conditional.
@@ -343,6 +381,8 @@ int* f():
 - [ERR-errAddrFromImmutable](../errors/errAddrFromImmutable.md#ERR-errAddrFromImmutable)
 - [ERR-errImmutableAssignment](../errors/errImmutableAssignment.md#ERR-errImmutableAssignment)
 - [ERR-errBinaryMismatch](../errors/errBinaryMismatch.md#ERR-errBinaryMismatch)
+- [ERR-errSubscriptTarget](../errors/errSubscriptTarget.md#ERR-errSubscriptTarget)
+- [ERR-errUnknownField](../errors/errUnknownField.md#ERR-errUnknownField)
 - [ERR-errNonConcreteType](../errors/errNonConcreteType.md#ERR-errNonConcreteType)
 - [ERR-errReturnDanglingMutable](../errors/errReturnDanglingMutable.md#ERR-errReturnDanglingMutable)
 - [ERR-errReturnLocalPointer](../errors/errReturnLocalPointer.md#ERR-errReturnLocalPointer)
@@ -357,5 +397,6 @@ int* f():
 - `tests/tLifetime.nim`: escape analysis, call summaries, closures, function
   pointers, unknown provenance
 - `tests/tSema.nim`: array literals and loop context
+- `tests/tSlice.nim`: pointer ranges, `data`, and slice bounds
 - `examples/rpn.kovy`: global buffers, pointer arithmetic, function pointers
 - `examples/ticTacToe.kovy`: global matrices and scalar reads through pointers

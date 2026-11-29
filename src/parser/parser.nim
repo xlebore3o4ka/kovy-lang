@@ -69,7 +69,8 @@ proc parseType(self: Parser): Type =
     self.newError(errTypeSyntax, t)
     return newErrorType()
 
-  while (let tok = self.peekToken(); tok).kind in {tkLParen, tkStar}:
+  while (let tok = self.peekToken(); tok).kind in
+    {tkLParen, tkStar, tkLBracket}:
     if tok.kind == tkLParen:
       discard self.nextToken()
 
@@ -100,6 +101,12 @@ proc parseType(self: Parser): Type =
     elif tok.kind == tkStar:
       discard self.nextToken()
       result = newPtrType(result)
+
+    elif tok.kind == tkLBracket:
+      discard self.nextToken()
+      discard self.expect(tkRBracket, "']' after '[' in type").ifUnexpected:
+        return newErrorType()
+      result = newSliceType(result)
 
 proc parseAlloc(self: Parser, t: Token): Expr =
   if self.peekToken().isType():
@@ -172,21 +179,51 @@ proc parsePrimary(self: Parser, prevToken: Token): Expr =
 proc parsePostfix(self: Parser, prevToken: Token): Expr =
   result = self.parsePrimary(prevToken)
 
-  while self.peekToken().kind == tkLParen:
-    let t = self.nextToken()
-    var arguments: seq[Expr] = @[]
+  while true:
+    let next = self.peekToken()
+    case next.kind
+    of tkLParen:
+      let t = self.nextToken()
+      var arguments: seq[Expr] = @[]
 
-    while self.peekToken().kind notin {tkEOF, tkRParen}:
-      arguments.add self.parseExpr(t)
-      if self.peekToken().kind in {tkEOF, tkRParen}:
-        break
-      discard self.expect(tkComma, arguments[^1].toStr() & ", " & self.peekToken().lexeme & "...").ifUnexpected:
+      while self.peekToken().kind notin {tkEOF, tkRParen}:
+        arguments.add self.parseExpr(t)
+        if self.peekToken().kind in {tkEOF, tkRParen}:
+          break
+        discard self.expect(tkComma, arguments[^1].toStr() & ", " & self.peekToken().lexeme & "...").ifUnexpected:
+          return it.newInvalidExpr()
+
+      discard self.expect(tkRParen, "( ... ) " & self.peekToken().lexeme).ifUnexpected:
         return it.newInvalidExpr()
 
-    discard self.expect(tkRParen, "( ... ) " & self.peekToken().lexeme).ifUnexpected:
-      return it.newInvalidExpr()
+      result = t.newCall(result, arguments)
 
-    result = t.newCall(result, arguments)
+    of tkLBracket:
+      let t = self.nextToken()
+      let first = self.parseExpr(t)
+
+      if self.peekToken().kind == tkDotDot:
+        let dotDot = self.nextToken()
+        let finish = self.parseExpr(dotDot)
+        discard self.expect(tkRBracket,
+          "] " & self.peekToken().lexeme).ifUnexpected:
+          return it.newInvalidExpr()
+        result = t.newSlice(result, first, finish)
+      else:
+        discard self.expect(tkRBracket,
+          "] " & self.peekToken().lexeme).ifUnexpected:
+          return it.newInvalidExpr()
+        result = t.newIndex(result, first)
+
+    of tkDot:
+      let dot = self.nextToken()
+      let field = self.expect(tkIdent,
+        "field name after '.' " & self.peekToken().lexeme).ifUnexpected:
+        return it.newInvalidExpr()
+      result = dot.newField(result, field)
+
+    else:
+      break
 
 proc parseUnary(self: Parser, prevToken: Token): Expr =
   if self.peekToken().kind in {tkPlus, tkMinus, tkNot, tkHash, tkAddr}:
@@ -364,8 +401,17 @@ proc parseFuncDecl*(self: Parser, typ: Type, mut: bool, name: Token): Stmt =
       break
 
     if not atNextGroup:
-      self.newError(errSyntax, self.peekToken())
-      return self.peekToken().newInvalidStmt()
+      let unexpected = self.peekToken()
+
+      # `int b()` inside a parameter list is a function declaration, not a
+      # symbol declaration. Report it separately from a missing separator.
+      if unexpected.kind == tkLParen:
+        self.newError(errIllformedArgument, unexpected)
+        return unexpected.newInvalidStmt()
+
+      self.newError(errSyntax, unexpected, "',' or ')'", unexpected.mean,
+        "int f(int a, int b)")
+      return unexpected.newInvalidStmt()
 
   discard self.expect(tkRParen, "( ... )").ifUnexpected:
     return it.newInvalidStmt()

@@ -134,8 +134,9 @@ nested mutable-returning function can be rejected even when the nested
 function returns one of its own parameters. This is a current implementation
 quirk, not a general escape analysis.
 
-The check does **not** cover ordinary pointer returns, `addr`, array literals,
-assignment to globals, or passing pointers to other functions. See
+This sema check is only about mutable-symbol returns. The later lifetime phase
+covers ordinary pointer and slice returns, `addr`, array literals, assignments
+to longer-lived storage, and passing references to other functions. See
 [SEM-PTR-LIFETIME](pointers.md#SEM-PTR-LIFETIME).
 
 ## Unreachable code

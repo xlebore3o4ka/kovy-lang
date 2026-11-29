@@ -111,7 +111,7 @@ The value fits neither `int` nor a mutable return conversion.
 
 <!-- expect-errors: errDoesNotFit -->
 ```kovy
-int* p = [1, true]
+int[] p = [1, true]
 ```
 
 The first element infers `int`; the second is a boolean literal. Every

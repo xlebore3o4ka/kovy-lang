@@ -23,6 +23,9 @@ tokenKinds:
 
   tkComma: "comma ','"
 
+  tkDot: "dot operator '.'"
+  tkDotDot: "range operator '..'"
+
   tkEquals: "equals operator '='"
   tkColon: "colon operator ':'"
   tkBang: "bang operator '!'"
@@ -86,6 +89,8 @@ registerOp tkRParen, ")"
 registerOp tkLBracket, "["
 registerOp tkRBracket, "]"
 registerOp tkComma,  ","
+registerOp tkDot,    "."
+registerOp tkDotDot, ".."
 registerOp tkEquals, "="
 registerOp tkGt,     ">"
 registerOp tkLt,     "<"

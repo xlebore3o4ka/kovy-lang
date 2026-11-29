@@ -153,6 +153,7 @@ parentheses and returned value: it emits `lhs = rhs`.
 | `void` | `void` |
 | `mut T` | `var T` in parameter/return position |
 | `T*` | `ptr T` |
+| `T[]` | `kovyRuntime.KovySlice[T]` |
 | `func*` | `ptr (proc (...): ...)` |
 | `R(A, B)` function type | `proc (a0: A, a1: B): R` |
 | mutable function argument | `aN: var A` |
@@ -178,15 +179,40 @@ this path because sema rejects it.
 An array literal emits:
 
 ```nim
-kovyRuntime.kovyArrayLit(<count>, <element type>[, <element>, ...])
+kovyRuntime.kovySlice(
+  kovyRuntime.kovyArrayLit(<count>, <element type>[, <element>, ...]),
+  <count>)
 ```
 
 The macro allocates zeroed storage and assigns each element in order. It
-returns a pointer to the first element. See
-[INT-RUNTIME-ARRAYLIT](runtime.md#INT-RUNTIME-ARRAYLIT).
+returns a pointer to the first element; the outer `kovySlice` attaches the
+length and produces the Kovy slice value. See
+[INT-RUNTIME-ARRAYLIT](runtime.md#INT-RUNTIME-ARRAYLIT) and
+[INT-RUNTIME-SLICES](runtime.md#INT-RUNTIME-SLICES).
 
 `#expr` emits `(expr)[]`. `addr expr` emits `addr (expr)`. Pointer arithmetic
 is emitted as ordinary `+`/`-`; `syskovy` supplies the overloads.
+
+## Slices
+
+<a id="INT-NIMGEN-SLICES"></a>
+### Index, range, and field lowering
+
+| Kovy | Nim |
+|---|---|
+| `s[i]` | `kovyRuntime.kovyIndex(s, i)[]` |
+| `s[a..b]` | `kovyRuntime.kovySliceRange(s, a, b)` |
+| `p[a..b]` | `kovyRuntime.kovySliceRange(p, a, b)` |
+| `s.data` | `(s).data` |
+| `s.len` | `(s).len` |
+
+Indexing emits the pointer returned by `kovyIndex` and immediately dereferences
+it with Nim `[]`. That dereference is an lvalue, so assignments such as
+`s[1] = 2` emit `kovyIndex(s, 1)[] = 2`.
+
+Ranges choose the slice or pointer overload by the target's Nim type. Fields
+are plain Nim field selections on `KovySlice[T]`. `data` and `len` are not
+assigned because sema rejects those assignments.
 
 ## Non-concrete types
 
@@ -194,8 +220,9 @@ is emitted as ordinary `+`/`-`; `syskovy` supplies the overloads.
 ### `errNonConcreteType`
 
 `nimType` reports `errNonConcreteType` when it encounters a pointer whose
-immediate pointee is `void`. It still returns Nim `pointer` for that inner
-type so generation can continue.
+immediate pointee is `void`, or a slice whose element type is `void`. It still
+returns a placeholder Nim type (`pointer` or `KovySlice[int]`) so generation
+can continue.
 
 This check is in nimgen, not sema. Programs such as `void* p` therefore pass
 lexer, parser, sema, and `finalize`, and fail only when nimgen runs. A nested
@@ -221,6 +248,9 @@ collide with runtime or module names are prefixed with `z`. Examples from
 | `kovyruntime` | `zkovyruntime` |
 | `kovyalloca` | `zkovyalloca` |
 | `kovyarraylit` | `zkovyarraylit` |
+| `kovyslice` or `KovySlice` | `zkovyslice` |
+| `kovyindex` | `zkovyindex` |
+| `kovyslicerange` | `zkovyslicerange` |
 | `kovyprintlnint` | `zkovyprintlnint` |
 | `syskovy` | `zsyskovy` |
 

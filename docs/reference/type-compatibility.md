@@ -118,12 +118,14 @@ overloads can tie and produce `ERR-errAmbiguousCall`.
 - for functions: return type and every argument type must match, including
   parameter mutability;
 - for pointers: the pointee type must match recursively;
+- for slices: the element type must match recursively;
 - for other kinds: names must match, and arguments must match recursively;
 - a mutable type is **not** equal to its inner type.
 
-There is no variance, no subtyping, and no implicit pointer conversion.
-`int*` and `void*` are different types, and `int(int)` and `int(mut int)` are
-different function types.
+There is no variance, no subtyping, and no implicit conversion among pointers
+and slices. `int*` and `void*` are different types, `int[]` and `int*` are
+different types, and `int(int)` and `int(mut int)` are different function
+types. Convert explicitly with `s.data` or `p[a..b]`.
 
 <a id="REF-TYPE-COMPAT-LITERALS"></a>
 ## Literal typing
@@ -139,13 +141,15 @@ different function types.
   literal returns `bool`.
 - An array literal without `of T` infers its element type from the first
   element, stripping a mutable wrapper. An explicit `of T` uses `T` for every
-  element and checks each with `fits`.
+  element and checks each with `fits`. The literal's result type is `T[]`.
 
 <a id="REF-TYPE-COMPAT-PTRFUNC"></a>
-## Pointers, functions, and `void`
+## Pointers, slices, functions, and `void`
 
 - `T*` is compatible only with the identical `T*`. Nesting is allowed:
   `int**` is a pointer to `int*`.
+- `T[]` is compatible only with the identical `T[]`. Nesting is allowed:
+  `int[][]` is a slice of `int[]`.
 - `R(A, B)` is compatible only with the identical function type. A mutable
   parameter is written `mut T` and participates in equality.
 - `void*` is a valid sema type but not a concrete Nim type. Code generation
@@ -164,6 +168,7 @@ legal; it only stops a second diagnostic.
 ## Related
 
 - [Types](../language/types.md#SEM-TYPE-FITS)
+- [Slices](../language/slices.md#KOVY-SLICES)
 - [Type model internals](../internals/types.md#INT-TYPES-KINDS)
 - [Overload resolution](../language/overloads.md#SEM-OVL-RESOLUTION)
 - [ERR-errDoesNotFit](../errors/errDoesNotFit.md#ERR-errDoesNotFit)

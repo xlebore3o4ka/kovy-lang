@@ -46,7 +46,7 @@ type. Sema never sees a valid element type.
 
 <!-- expect-errors: errTypeSyntax -->
 ```kovy
-int* p = [] of x
+int[] p = [] of x
 ```
 
 The explicit array element type must be `int`, `bool`, or `void`.

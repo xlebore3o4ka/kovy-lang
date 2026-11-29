@@ -22,7 +22,7 @@ From lowest binding to highest binding:
 | 5 | `+`, `-` | left | `parseAddSub` |
 | 6 | `*`, `/`, `%` | left | `parseMulDiv` |
 | 7 | unary `+`, `-`, `not`, `#`, `addr` | prefix, right-nested | `parseUnary` |
-| 8 | postfix call `(...)` | left | `parsePostfix` |
+| 8 | postfix call `(...)`, index `[i]`, range `[a..b]`, field `.name` | left | `parsePostfix` |
 | 9 (highest) | primary, grouping `(...)` | n/a | `parsePrimary` |
 
 `parseExpr` is `parseAssignment`, so a full expression always starts at the
@@ -39,8 +39,11 @@ assignment level.
   `not a and b` parses as `(not a) and b`; `-a * b` parses as `(-a) * b`.
 - Prefix unary operators nest to the right: `--x` is `-(-x)` and
   `not not b` is `not (not b)`.
-- Postfix calls bind tighter than unary operators. `#p()` is `#(p())`, while
-  `(#p)()` dereferences first and then calls.
+- Postfix calls, indexing, ranges, and field access bind tighter than unary
+  operators. `#p()` is `#(p())`, while `(#p)()` dereferences first and then
+  calls. `#s[0]` is `#(s[0])`, and `s[0..n].data` chains left to right.
+- All postfix suffixes share one left-associative level, so `s[1..3][0]` is
+  `(s[1..3])[0]` and `handlers[0]()` is `(handlers[0])()`.
 - Assignment is right-associative and has the lowest precedence. `a = b = 1`
   parses as `a = (b = 1)`. `a = b or c` parses as `a = (b or c)`.
 - Because the left side of `=` is parsed as an `or` expression, `a or b = c`

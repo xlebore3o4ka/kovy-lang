@@ -52,6 +52,7 @@ implementation, including current quirks. Adding a semantic rule means adding a
 | `SEM-TYPE-STRINGS` | diagnostic type strings | [types](../language/types.md#SEM-TYPE-STRINGS) |
 | `SEM-TYPE-LITERALS` | literal typing | [types](../language/types.md#SEM-TYPE-LITERALS) |
 | `SEM-TYPE-PTR` | pointer types | [types](../language/types.md#SEM-TYPE-PTR) |
+| `SEM-TYPE-SLICE` | slice types | [types](../language/types.md#SEM-TYPE-SLICE) |
 | `SEM-TYPE-FUNC` | function types | [types](../language/types.md#SEM-TYPE-FUNC) |
 | `SEM-TYPE-NO-IMPLICIT` | no implicit conversions | [types](../language/types.md#SEM-TYPE-NO-IMPLICIT) |
 
@@ -125,6 +126,7 @@ implementation, including current quirks. Adding a semantic rule means adding a
 | `SEM-PTR-ARITHMETIC` | pointer arithmetic | [pointers](../language/pointers.md#SEM-PTR-ARITHMETIC) |
 | `SEM-PTR-FUNCTION` | function pointers | [pointers](../language/pointers.md#SEM-PTR-FUNCTION) |
 | `SEM-PTR-LIFETIME` | current pointer lifetime behavior | [pointers](../language/pointers.md#SEM-PTR-LIFETIME) |
+| `SEM-PTR-SLICES` | pointer and slice conversion | [pointers](../language/pointers.md#SEM-PTR-SLICES) |
 | `SEM-PTR-RULES` | other pointer rules | [pointers](../language/pointers.md#SEM-PTR-RULES) |
 
 <a id="REF-SEMANTICS-ARRAYS"></a>
@@ -137,6 +139,15 @@ implementation, including current quirks. Adding a semantic rule means adding a
 | `SEM-ARR-NESTED` | nested array literals | [arrays](../language/arrays.md#SEM-ARR-NESTED) |
 | `SEM-ARR-FUNCTIONS` | arrays of functions | [arrays](../language/arrays.md#SEM-ARR-FUNCTIONS) |
 | `SEM-ARR-RULES` | array restrictions | [arrays](../language/arrays.md#SEM-ARR-RULES) |
+
+<a id="REF-SEMANTICS-SLICES"></a>
+## Slices
+
+| ID | Rule | Page |
+|---|---|---|
+| `SEM-SLICE-FIELDS` | `data` and `len` fields | [slices](../language/slices.md#SEM-SLICE-FIELDS) |
+| `SEM-SLICE-BOUNDS` | runtime bounds checks | [slices](../language/slices.md#SEM-SLICE-BOUNDS) |
+| `SEM-SLICE-RULES` | indexing, field, and lifetime restrictions | [slices](../language/slices.md#SEM-SLICE-RULES) |
 
 <a id="REF-SEMANTICS-SCOPES"></a>
 ## Scopes

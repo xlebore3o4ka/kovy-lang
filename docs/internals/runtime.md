@@ -5,9 +5,9 @@
 
 <a id="INT-RUNTIME"></a>
 `src/syskovy.nim` is imported by generated Nim as `kovyRuntime`. It supplies
-pointer arithmetic, stack allocation, the array-literal macro, and the runtime
-implementations of built-in functions. The only Kovy-visible predefined
-functions are the built-ins documented in
+pointer arithmetic, stack allocation, the array-literal macro, slice helpers,
+and the runtime implementations of built-in functions. The only Kovy-visible
+predefined functions are the built-ins documented in
 [KOVY-BUILTINS](../language/builtins.md#KOVY-BUILTINS).
 
 ## Pointer arithmetic
@@ -107,6 +107,38 @@ pointer to zero-sized storage. The generated `array[0, T]` has the usual Nim
 zero-length-array representation; the pointer is not guaranteed to be
 dereferenceable.
 
+The macro still returns `ptr T`. Nimgen wraps that result in `kovySlice` so
+the Kovy expression has type `T[]`.
+
+## Slices
+
+<a id="INT-RUNTIME-SLICES"></a>
+### Slice helpers
+
+```nim
+type KovySlice*[T] = object
+  len*: int
+  data*: ptr T
+
+proc kovySlice*[T](data: ptr T, len: int): KovySlice[T]
+proc kovyIndex*[T](s: KovySlice[T], i: int): ptr T
+proc kovySliceRange*[T](p: ptr T, start, finish: int): KovySlice[T]
+proc kovySliceRange*[T](s: KovySlice[T], start, finish: int): KovySlice[T]
+```
+
+- `kovySlice` stores the pointer and the length. It does not copy storage.
+- `kovyIndex` returns `s.data + i` after checking `0 <= i < s.len`. A failure
+  raises Nim `IndexDefect`.
+- The pointer `kovySliceRange` checks `start >= 0` and `finish >= start`; it
+  has no upper bound because a pointer has no length. A failure raises Nim
+  `RangeDefect`.
+- The slice `kovySliceRange` additionally checks `finish <= s.len`. A failure
+  raises Nim `RangeDefect`.
+
+The size of `KovySlice[T]` is a length plus one pointer. It is a value type in
+Nim, but Kovy lifetime analysis treats it as a reference because `data` points
+into storage whose owner must outlive the slice.
+
 ## Built-in functions
 
 <a id="INT-RUNTIME-BUILTINS"></a>
@@ -150,8 +182,9 @@ prefixed by `normSym`; see
 <a id="INT-RUNTIME-LIMITS"></a>
 - No heap allocation, `free`, reference counting API, or garbage collector
   control is exposed to Kovy.
-- Apart from `assert(false)`, no runtime error mechanism, panic, bounds check,
-  or null check exists.
+- Slice indexing and slicing perform bounds checks and raise Nim
+  `IndexDefect`/`RangeDefect`. `assert(false)` is the only other terminating
+  runtime path. There is no null check or pointer bounds check.
 - Stack exhaustion from large or repeated alloca is not detected by Kovy.
 - Alloca in a loop is rejected by sema, but this is a source rule, not a
   runtime guarantee.
@@ -163,5 +196,6 @@ prefixed by `normSym`; see
 - `src/syskovy.nim`: all helpers
 - `src/builtins.nim`: built-in signatures and runtime names
 - [INT-NIMGEN-MEMORY](nimgen.md#INT-NIMGEN-MEMORY): how helpers are called
+- [INT-NIMGEN-SLICES](nimgen.md#INT-NIMGEN-SLICES): slice lowering
 - [SEM-PTR-ALLOC-MEMORY](../language/pointers.md#SEM-PTR-ALLOC-MEMORY):
   user-facing allocation behaviour

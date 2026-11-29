@@ -10,6 +10,7 @@ type
     typeError
     typeMutable
     typePtr
+    typeSlice
     typeFunc
 
   Type* = object
@@ -45,6 +46,9 @@ proc newMutableType*(typ: Type): Type =
 proc newPtrType*(typ: Type): Type =
   Type(name: "ptr", args: @[typ], kind: typePtr)
 
+proc newSliceType*(typ: Type): Type =
+  Type(name: "slice", args: @[typ], kind: typeSlice)
+
 proc newFuncType*(returnType: Type, argTypes: seq[Type]): Type =
   var ret = new(Type)
   ret[] = returnType
@@ -66,6 +70,8 @@ proc toStr*(typ: Type): string =
     s
   elif typ.kind == typePtr:
     typ.args[0].toStr & "*"
+  elif typ.kind == typeSlice:
+    typ.args[0].toStr & "[]"
   elif typ.args.len == 0:
     typ.name
   else:

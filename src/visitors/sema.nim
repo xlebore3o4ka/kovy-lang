@@ -169,7 +169,7 @@ proc fits(self: Sema, typ: Type, expectedType: Type): bool =
     return self.fits(typ, expectedType.args[0])
   if typ.kind == typeFunc or expectedType.kind == typeFunc:
     return sameType(typ, expectedType)
-  if typ.kind == typePtr or expectedType.kind == typePtr:
+  if typ.kind in {typePtr, typeSlice} or expectedType.kind in {typePtr, typeSlice}:
     return sameType(typ, expectedType)
   expectedType.kind in fitSets.getOrDefault(typ.kind, {})
 
@@ -703,7 +703,96 @@ proc visit*(self: Sema, node: ArrayLit): Type =
   if failed:
     return newErrorType()
 
-  return newPtrType(elemType)
+  return newSliceType(elemType)
+
+proc visit*(self: Sema, node: Index): Type =
+  node.grantsWrite = false
+  let targetType = self.visit(node.target)
+  self.handleErrorType(targetType)
+
+  let indexType = self.visit(node.index)
+  self.handleErrorType(indexType)
+
+  var sliceType = targetType
+  if sliceType.kind == typeMutable:
+    sliceType = sliceType.args[0]
+
+  if sliceType.kind != typeSlice:
+    self.newError(node.target, errSubscriptTarget,
+      diagnosticTypeStr(targetType))
+    return newErrorType()
+
+  if not self.fits(indexType, newIntType()):
+    self.newError(node.index, errSubscriptType, diagnosticTypeStr(indexType))
+    return newErrorType()
+
+  # Indexing does not create new storage: write access is inherited from the
+  # slice expression. The result is `mut T` only when a write is possible.
+  node.grantsWrite = node.target.grantsWrite
+  let elemType = sliceType.args[0]
+  if node.grantsWrite:
+    return newMutableType(elemType)
+  return elemType
+
+proc visit*(self: Sema, node: SliceExpr): Type =
+  node.grantsWrite = false
+  let targetType = self.visit(node.target)
+  self.handleErrorType(targetType)
+
+  let startType = self.visit(node.start)
+  self.handleErrorType(startType)
+  let finishType = self.visit(node.finish)
+  self.handleErrorType(finishType)
+
+  var baseType = targetType
+  if baseType.kind == typeMutable:
+    baseType = baseType.args[0]
+
+  if baseType.kind notin {typeSlice, typePtr}:
+    self.newError(node.target, errSubscriptTarget,
+      diagnosticTypeStr(targetType))
+    return newErrorType()
+
+  if not self.fits(startType, newIntType()):
+    self.newError(node.start, errSubscriptType, diagnosticTypeStr(startType))
+    return newErrorType()
+
+  if not self.fits(finishType, newIntType()):
+    self.newError(node.finish, errSubscriptType, diagnosticTypeStr(finishType))
+    return newErrorType()
+
+  # A sub-slice is a view over the same storage. It grants write access only
+  # when the target already does; assigning the view itself stays forbidden.
+  node.grantsWrite = node.target.grantsWrite
+  return newSliceType(baseType.args[0])
+
+proc visit*(self: Sema, node: Field): Type =
+  node.grantsWrite = false
+  let targetType = self.visit(node.target)
+  self.handleErrorType(targetType)
+
+  var baseType = targetType
+  if baseType.kind == typeMutable:
+    baseType = baseType.args[0]
+
+  # Fields are supported only for slices until structs exist.
+  if baseType.kind != typeSlice:
+    self.newError(node.field, errUnknownField,
+      diagnosticTypeStr(targetType), node.field.lexeme)
+    return newErrorType()
+
+  case node.field.lexeme
+  of "data":
+    # The field itself is read-only, but it carries the target's write access
+    # so that `#(x.data + i) = v` works for a writable slice.
+    node.grantsWrite = node.target.grantsWrite
+    return newPtrType(baseType.args[0])
+  of "len":
+    return newIntType()
+  else:
+    self.newError(node.field, errUnknownField,
+      diagnosticTypeStr(targetType), node.field.lexeme)
+    return newErrorType()
 
 proc visit*(self: Sema, node: Block): bool =
   var unreachableFounder: Stmt
@@ -1098,6 +1187,9 @@ proc visit*(self: Sema, node: Expr): Type =
   of nkCall:   result = self.visit(Call(node))
   of nkAlloc:  result = self.visit(Alloc(node))
   of nkArrayLit: result = self.visit(ArrayLit(node))
+  of nkIndex:  result = self.visit(Index(node))
+  of nkSlice:  result = self.visit(SliceExpr(node))
+  of nkField:  result = self.visit(Field(node))
   else: result = newErrorType()
 
   node.resolvedType = result

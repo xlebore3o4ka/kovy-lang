@@ -14,6 +14,7 @@ the language grows.
 | literals and names | `tkNumber`, `tkIdent` | [lexical](../language/lexical.md#SYN-LEX-IDENTIFIER), [lexical](../language/lexical.md#SYN-LEX-NUMBER) |
 | arithmetic | `tkPlus`, `tkMinus`, `tkStar`, `tkSlash`, `tkPercent` | [operators](../reference/operators.md#REF-OPERATORS), [expressions](../language/expressions.md#SYN-EXPR-BINARY) |
 | grouping and calls | `tkLParen`, `tkRParen`, `tkLBracket`, `tkRBracket`, `tkComma` | [grammar](../language/grammar.md#KOVY-GRAMMAR) |
+| member access and ranges | `tkDot`, `tkDotDot` | [slices](../language/slices.md#SYN-SLICE-INDEX), [tokens](../reference/tokens.md#REF-TOKENS) |
 | assignment and punctuation | `tkEquals`, `tkColon`, `tkHash`, `tkBang` | [operators](../reference/operators.md#REF-OPERATORS) |
 | comparison | `tkGt`, `tkLt`, `tkGe`, `tkLe`, `tkEq`, `tkNe` | [precedence](../reference/precedence.md#REF-PRECEDENCE) |
 | type keywords | `tkInt`, `tkBool`, `tkVoid` | [types](../language/types.md#KOVY-TYPES) |
@@ -68,6 +69,9 @@ the language grows.
 | `nkCall` | [expressions](../language/expressions.md#SYN-EXPR-CALL) |
 | `nkAlloc` | [pointers](../language/pointers.md#SYN-ALLOC) |
 | `nkArrayLit` | [arrays](../language/arrays.md#SYN-ARRAY-LITERAL) |
+| `nkIndex` | [slices](../language/slices.md#SYN-SLICE-INDEX) |
+| `nkSlice` | [slices](../language/slices.md#SYN-SLICE-RANGE) |
+| `nkField` | [slices](../language/slices.md#SEM-SLICE-FIELDS) |
 
 ## Type kinds
 
@@ -82,6 +86,7 @@ the language grows.
 | `typeError` | no | [type model](../internals/types.md#INT-TYPES-KINDS) |
 | `typeMutable` | `mut` wrapper | [mutability](../language/mutability.md#KOVY-MUTABILITY) |
 | `typePtr` | `T*` | [pointers](../language/pointers.md#SYN-PTR-TYPE) |
+| `typeSlice` | `T[]` | [slices](../language/slices.md#KOVY-SLICES) |
 | `typeFunc` | `T(args)` | [types](../language/types.md#SEM-TYPE-FUNC) |
 
 ## Sema areas
@@ -89,6 +94,7 @@ the language grows.
 <a id="COVERAGE-SEMA"></a>
 | Area | Documentation |
 |---|---|
+| lifetime and escape analysis | [lifetime internals](../internals/lifetime.md#INT-LIFETIME) |
 | symbol tables and scopes | [scopes](../language/scopes.md#KOVY-SCOPES) |
 | declaration checking | [declarations](../language/declarations.md#SEM-DECL-RULES) |
 | `fits`, `sameType`, conversion cost | [types](../language/types.md#SEM-TYPE-FITS) |
@@ -98,6 +104,7 @@ the language grows.
 | overload resolution | [overloads](../language/overloads.md#SEM-OVL-RESOLUTION) |
 | alloc, dereference, addr | [pointers](../language/pointers.md#SEM-PTR-RULES) |
 | array literals | [arrays](../language/arrays.md#SEM-ARR-RULES) |
+| slices, indexing, ranges, fields | [slices](../language/slices.md#SEM-SLICE-RULES) |
 | loop contexts | [scopes](../language/scopes.md#SEM-SCOPE-CONTEXT) |
 | return analysis | [control flow](../language/control-flow.md#SEM-FLOW-RETURN-PATHS) |
 | unreachable code | [control flow](../language/control-flow.md#SEM-FLOW-UNREACHABLE) |
@@ -116,6 +123,7 @@ the language grows.
 | pointer arithmetic helpers | [runtime](../internals/runtime.md#INT-RUNTIME-PTR-ARITH) |
 | stack allocation helpers | [runtime](../internals/runtime.md#INT-RUNTIME-ALLOCA) |
 | array-literal helper | [runtime](../internals/runtime.md#INT-RUNTIME-ARRAYLIT) |
+| slice helpers and lowering | [runtime](../internals/runtime.md#INT-RUNTIME-SLICES), [nimgen](../internals/nimgen.md#INT-NIMGEN-SLICES) |
 | `errNonConcreteType` | [nimgen](../internals/nimgen.md#INT-NIMGEN-NONCONCRETE) |
 
 ## Error kinds
@@ -143,7 +151,7 @@ All current `ErrorKind` values must have exactly one page. Status meanings:
 | `errRedeclaration` | parser/sema | emitted | [ERR-errRedeclaration](../errors/errRedeclaration.md#ERR-errRedeclaration) |
 | `errImmutableAssignment` | sema | emitted | [ERR-errImmutableAssignment](../errors/errImmutableAssignment.md#ERR-errImmutableAssignment) |
 | `errContextScope` | sema | emitted | [ERR-errContextScope](../errors/errContextScope.md#ERR-errContextScope) |
-| `errIllformedArgument` | none | declared-not-emitted | [ERR-errIllformedArgument](../errors/errIllformedArgument.md#ERR-errIllformedArgument) |
+| `errIllformedArgument` | parser | emitted | [ERR-errIllformedArgument](../errors/errIllformedArgument.md#ERR-errIllformedArgument) |
 | `errVoidReturnValue` | sema | emitted | [ERR-errVoidReturnValue](../errors/errVoidReturnValue.md#ERR-errVoidReturnValue) |
 | `errReturnValueExpected` | sema | emitted | [ERR-errReturnValueExpected](../errors/errReturnValueExpected.md#ERR-errReturnValueExpected) |
 | `errNotCallable` | sema | emitted | [ERR-errNotCallable](../errors/errNotCallable.md#ERR-errNotCallable) |
@@ -167,6 +175,9 @@ All current `ErrorKind` values must have exactly one page. Status meanings:
 | `errAllocVoid` | sema | emitted | [ERR-errAllocVoid](../errors/errAllocVoid.md#ERR-errAllocVoid) |
 | `errAllocInLoop` | sema | emitted | [ERR-errAllocInLoop](../errors/errAllocInLoop.md#ERR-errAllocInLoop) |
 | `errArrayTypeRequired` | sema | emitted | [ERR-errArrayTypeRequired](../errors/errArrayTypeRequired.md#ERR-errArrayTypeRequired) |
+| `errSubscriptTarget` | sema | emitted | [ERR-errSubscriptTarget](../errors/errSubscriptTarget.md#ERR-errSubscriptTarget) |
+| `errSubscriptType` | sema | emitted | [ERR-errSubscriptType](../errors/errSubscriptType.md#ERR-errSubscriptType) |
+| `errUnknownField` | sema | emitted | [ERR-errUnknownField](../errors/errUnknownField.md#ERR-errUnknownField) |
 | `errDerefNonPointer` | sema | emitted | [ERR-errDerefNonPointer](../errors/errDerefNonPointer.md#ERR-errDerefNonPointer) |
 | `errAddrFromImmutable` | sema | emitted | [ERR-errAddrFromImmutable](../errors/errAddrFromImmutable.md#ERR-errAddrFromImmutable) |
 | `errReturnLocalPointer` | lifetime | emitted | [ERR-errReturnLocalPointer](../errors/errReturnLocalPointer.md#ERR-errReturnLocalPointer) |

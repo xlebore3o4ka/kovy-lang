@@ -50,7 +50,7 @@ An allocation in the loop body.
 <!-- expect-errors: errAllocInLoop -->
 ```kovy
 while true:
-  int* p = [1]
+  int[] p = [1]
 ```
 
 An array literal allocates storage and is rejected by the same rule.

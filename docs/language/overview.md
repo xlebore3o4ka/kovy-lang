@@ -16,14 +16,16 @@ imports, packages, classes, or user-defined types.
   forward declarations, and global overloads.
 - Pointers, stack allocation with `alloc`, dereference `#`, address-of
   `addr`, and pointer arithmetic.
-- Array literals, which produce a pointer to stack-allocated elements.
+- Slices `T[]` with bounds-checked indexing, ranges, and the `data`/`len`
+  fields.
+- Array literals, which allocate stack storage and produce a slice.
 - `if` / `elif` / `else`, `while`, `break`, `continue`, and `return`.
 - Integer and boolean literals, calls, unary/binary operators, assignment.
 - A small fixed set of built-in functions: `println` and `assert`.
 
 There is no string type, character type, floating-point type, record/struct,
-enum, union, array value type, slice, closure syntax, `for` loop, `switch`,
-exception, or module system. The only predefined functions are the built-ins
+enum, union, array value type, closure syntax, `for` loop, `switch`, exception,
+or module system. The only predefined functions are the built-ins
 documented in [builtins](builtins.md#KOVY-BUILTINS); there is no general
 standard library visible to Kovy source.
 
@@ -53,12 +55,13 @@ The compiler emits Nim source and imports helper code from `src/syskovy.nim`.
 program. There is no heap allocator, garbage collector, or `free` operation
 in the current language.
 
-Current lifetime checking is intentionally narrow. The compiler does **not**
-reject every pointer to a function's stack frame that escapes. The only
-lifetime-related diagnostic is `errReturnDanglingMutable`, which covers one
-mutable-return case. Do not infer a general borrow checker from its presence.
+Lifetime analysis rejects a pointer or slice that provably points into a
+function's stack frame when it is returned, stored into longer-lived memory, or
+passed to a callee that may keep it. It is a conservative escape analysis, not
+a general borrow checker, and it does not prove every rejection necessary.
 
-See [pointers](pointers.md#KOVY-POINTERS) for the current memory rules.
+See [pointers](pointers.md#KOVY-POINTERS) and
+[slices](slices.md#KOVY-SLICES) for the current memory rules.
 
 ## Compilation stages
 

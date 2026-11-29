@@ -44,7 +44,8 @@ const nimKeywords = [
 ]
 
 const reservedNames = [
-  "kovyRuntime", "kovyAlloca", "kovyAllocaZeroed", "kovyArrayLit", "syskovy"
+  "kovyRuntime", "kovyAlloca", "kovyAllocaZeroed", "kovyArrayLit",
+  "kovySlice", "kovyIndex", "kovySliceRange", "KovySlice", "syskovy"
 ]
 
 proc identKey(sym: string): string =
@@ -235,6 +236,12 @@ proc nimType(self: Nimgen, typ: Type, token: Token): string =
     if typ.args[0].kind == typeFunc:
       return "ptr (" & inner & ")"
     return "ptr " & inner
+  of typeSlice:
+    if typ.args[0].kind == typeVoid:
+      self.newError(token, errNonConcreteType, typ.toStr)
+      return "kovyRuntime.KovySlice[int]"
+    return "kovyRuntime.KovySlice[" &
+      self.nimType(typ.args[0], token) & "]"
   else:
     return typ.toStr()
 
@@ -254,8 +261,21 @@ proc visit*(self: Nimgen, node: ArrayLit): string =
   var elements: seq[string]
   for element in node.elements:
     elements.add self.visit(element)
-  emit "kovyRuntime.kovyArrayLit(", $node.elements.len, ", ", elem,
-       (if elements.len > 0: ", " & elements.join(", ") else: ""), ")"
+  emit "kovyRuntime.kovySlice(kovyRuntime.kovyArrayLit(",
+       $node.elements.len, ", ", elem,
+       (if elements.len > 0: ", " & elements.join(", ") else: ""), "), ",
+       $node.elements.len, ")"
+
+proc visit*(self: Nimgen, node: Index): string =
+  emit "kovyRuntime.kovyIndex(", self.visit(node.target), ", ",
+       self.visit(node.index), ")[]"
+
+proc visit*(self: Nimgen, node: SliceExpr): string =
+  emit "kovyRuntime.kovySliceRange(", self.visit(node.target), ", ",
+       self.visit(node.start), ", ", self.visit(node.finish), ")"
+
+proc visit*(self: Nimgen, node: Field): string =
+  emit "(", self.visit(node.target), ").", node.field.lexeme
 
 proc visit*(self: Nimgen, node: Decl): string =
   let typ = self.nimType(node.typ, node.token)
@@ -319,6 +339,9 @@ proc visit*(self: Nimgen, node: Expr): string =
   of nkCall:   self.visit(Call(node))
   of nkAlloc:  self.visit(Alloc(node))
   of nkArrayLit: self.visit(ArrayLit(node))
+  of nkIndex:  self.visit(Index(node))
+  of nkSlice:  self.visit(SliceExpr(node))
+  of nkField:  self.visit(Field(node))
   else: ""
 
 proc visit*(self: Nimgen, node: Stmt): string =

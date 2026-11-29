@@ -58,8 +58,9 @@ Calls are postfix and may chain: `get()(1)`. A trailing comma is allowed, and
 the argument list may span multiple lines because layout inside `(...)` is
 free-form. Arguments are positional; there are no named arguments or default
 values.
-A call expression is parsed by `parsePostfix`, so a postfix call binds tighter
-than unary `#` and `addr`.
+A call expression is parsed as part of the postfix chain by `parsePostfix`, so
+a postfix call binds tighter than unary `#` and `addr`. The same chain also
+handles indexing, ranges, and field access.
 
 ```kovy
 int add(int a, int b):
@@ -75,6 +76,38 @@ generic call path checks arity and each argument with `conversionCost`.
 
 A void call may be used as an expression statement. Generated code emits the
 call directly; non-void expression statements are emitted with `discard`.
+
+## Postfix access
+
+<a id="SYN-EXPR-POSTFIX"></a>
+### Index, range, and field suffixes
+
+The postfix chain accepts three non-call suffixes:
+
+```ebnf
+postfix = primary { "(" [ expression { "," expression } [ "," ] ] ")"
+                  | "[" expression "]"
+                  | "[" expression ".." expression "]"
+                  | "." IDENT } ;
+```
+
+```kovy
+int[] s = [10, 20, 30]
+int first = s[0]
+int[] tail = s[1..3]
+int count = s.len
+int* base = s.data
+```
+
+- `s[i]` is slice-only. A pointer index is `ERR-errSubscriptTarget`; use
+  `#(p + i)` instead.
+- `s[a..b]` works on slices and pointers. The finish is exclusive.
+- `.data` and `.len` are slice fields. Fields are not available on pointers or
+  scalars yet.
+
+Suffixes chain left to right: `s[1..3][0]`, `s[0..s.len].data`, and
+`handlers[0]()` all parse as a single postfix expression. See
+[KOVY-SLICES](slices.md#KOVY-SLICES).
 
 ## Unary operators
 
@@ -94,8 +127,9 @@ unary = ( "+" | "-" | "not" | "#" | "addr" ) unary | postfix ;
 | `addr x` | mutable expression | pointer to its type; never grants write by itself |
 
 `#` is dereference, not a comment introducer; comments start with `--`. `addr`
-requires a mutable lvalue or a mutable-returning call. `alloc` and array literals are not considered
-writable by themselves; bind them to a mutable pointer symbol before writing.
+requires a mutable lvalue or a mutable-returning call. `alloc`, array literals,
+and pointer ranges are not considered writable by themselves; bind the result
+to a mutable pointer or mutable slice symbol before writing.
 
 The postfix call binding is important. These two forms parse differently:
 
@@ -216,6 +250,9 @@ a void call directly and prefixes other expression values with `discard`.
 - [ERR-errAmbiguousFunctionReference](../errors/errAmbiguousFunctionReference.md#ERR-errAmbiguousFunctionReference)
 - [ERR-errDerefNonPointer](../errors/errDerefNonPointer.md#ERR-errDerefNonPointer)
 - [ERR-errAddrFromImmutable](../errors/errAddrFromImmutable.md#ERR-errAddrFromImmutable)
+- [ERR-errSubscriptTarget](../errors/errSubscriptTarget.md#ERR-errSubscriptTarget)
+- [ERR-errSubscriptType](../errors/errSubscriptType.md#ERR-errSubscriptType)
+- [ERR-errUnknownField](../errors/errUnknownField.md#ERR-errUnknownField)
 
 ## Tests
 

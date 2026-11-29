@@ -43,6 +43,9 @@ type
     errAllocVoid
     errAllocInLoop
     errArrayTypeRequired
+    errSubscriptTarget
+    errSubscriptType
+    errUnknownField
     errDerefNonPointer
     errAddrFromImmutable
     errNonConcreteType

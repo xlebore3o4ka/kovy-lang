@@ -9,6 +9,7 @@ const localePath =
 type
   Analysis = object
     errors: seq[Error]
+    formatted: seq[string]
     generated: string
 
 proc analyze(source: string): Analysis =
@@ -23,6 +24,8 @@ proc analyze(source: string): Analysis =
   sema.finalize()
 
   result.errors = ctx.errors
+  for error in ctx.errors:
+    result.formatted.add ctx.formatError(files, error)
   if result.errors.len == 0:
     result.generated = newNimgen(ctx).emit(tree)
     result.errors = ctx.errors
@@ -49,6 +52,26 @@ int f(int a, bool b):
 """)
     check a.errors.len == 0
     check "(a: int, b: bool)" in a.generated
+
+  test "function declaration in a parameter list is rejected":
+    let a = analyze("""
+int a(int b()):
+  return 0
+""")
+    check a.kinds == @[errIllformedArgument]
+    check a.formatted.len == 1
+    check "The argument must be a valid symbol declaration, not a function." in
+      a.formatted[0]
+
+  test "missing comma between parameters reports the expected separator":
+    let a = analyze("""
+int f(int a bool b):
+  return a
+""")
+    check a.kinds == @[errSyntax]
+    check a.formatted.len == 1
+    check "Syntax error, expected ',' or ')', got keyword 'bool'" in a.formatted[0]
+    check "Expected syntax: `int f(int a, int b)`" in a.formatted[0]
 
   test "grouped mutable parameters share mutability":
     let a = analyze("""

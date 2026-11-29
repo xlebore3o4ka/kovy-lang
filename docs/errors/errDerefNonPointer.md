@@ -90,7 +90,8 @@ int x = #f()
 ## Near misses
 
 - `#p` on any `T*` is accepted and yields `T`.
-- `#[1, 2]` is accepted because an array literal has pointer type.
+- `#([1, 2].data)` is accepted: an array literal is a slice, and `.data`
+  yields a pointer to its first element.
 - `#(alloc 1 of int)` is accepted.
 - Dereferencing a `void*` yields `void`, not this error; a later use of that
   value can still fail to fit a concrete declaration type.
@@ -107,7 +108,7 @@ mutability information.
 ## Tests
 
 - `tests/tPtr.nim`: dereference of pointers and non-pointers
-- `tests/tPtr.nim`: `#` on array literals
+- `tests/tSlice.nim`: `#` on slice data and pointer conversions
 
 ## Related
 

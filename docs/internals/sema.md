@@ -92,10 +92,14 @@ the new one, leaving the old entry.
 | `Unary(+/-/not)` | unary table |
 | `Call` | overload call or generic call |
 | `Alloc` | pointer to element type |
-| `ArrayLit` | pointer to inferred/explicit element type |
+| `ArrayLit` | slice of inferred/explicit element type |
+| `Index` | slice element; `mut` element when the target grants writes |
+| `SliceExpr` | slice of the target's element type |
+| `Field` | `data` -> `T*`, `len` -> `int` for slices |
 
-`Node.grantsWrite` is reset to false at the start of binary, unary, alloc, and
-array-literal visits. It is not a general memory-ownership flag.
+`Node.grantsWrite` is reset to false at the start of binary, unary, alloc,
+array-literal, index, range, and field visits. It is not a general
+memory-ownership flag.
 
 <a id="INT-SEMA-SYMBOLS"></a>
 ### Symbol resolution
@@ -200,7 +204,34 @@ rather than selected by a parameter type.
    literal type to `int`/`bool`; reject inferred `void`.
 6. Check remaining elements with `fits`; each failure emits
    `errDoesNotFit` and sets `failed`.
-7. Return `typeError` if failed, otherwise `ptr elemType`.
+7. Return `typeError` if failed, otherwise `slice elemType`.
+
+`visit(Index)`:
+
+1. Visits the target and strips one mutable wrapper.
+2. A non-slice target emits `errSubscriptTarget`.
+3. Visits the index. A non-`int` index emits `errSubscriptType`.
+4. Result is the element type, wrapped in `mut` when the target
+   `grantsWrite`; the node's own `grantsWrite` is copied from the target.
+
+`visit(SliceExpr)`:
+
+1. Visits the target and strips one mutable wrapper.
+2. A target that is neither slice nor pointer emits `errSubscriptTarget`.
+3. Each bound must fit `int`; otherwise `errSubscriptType`.
+4. Result is `slice` of the target's element type. The node
+   `grantsWrite` is copied from the target; the slice value itself is not
+   mutable, so whole-slice assignment is rejected.
+
+`visit(Field)`:
+
+1. Visits the target and strips one mutable wrapper.
+2. Fields are supported only for slices; other targets and unknown slice
+   fields emit `errUnknownField`.
+3. `data` returns `ptr T` and copies the target's `grantsWrite`.
+4. `len` returns `int` and never grants writes.
+5. Neither field is a mutable lvalue, so `s.data = p` and `s.len = n` are
+   `errImmutableAssignment`.
 
 ## Statements and control flow
 

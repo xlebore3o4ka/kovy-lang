@@ -35,6 +35,7 @@ principle; the parser does not construct recursive source types.
 | `typeError` | `newErrorType` | `error` | empty | `error` |
 | `typeMutable` | `newMutableType(t)` | `mutable` | `[t]` | `mutable[t]` |
 | `typePtr` | `newPtrType(t)` | `ptr` | `[t]` | `t*` |
+| `typeSlice` | `newSliceType(t)` | `slice` | `[t]` | `t[]` |
 | `typeFunc` | `newFuncType(ret, args)` | `func` | empty | `ret(arg, ...)` |
 
 `typeMutable` is used for mutable symbols, mutable parameters, mutable return
@@ -57,6 +58,7 @@ compatible with everything; many sema procedures stop after receiving it.
   return scalar kinds.
 - `newMutableType(t)` wraps `t` in `args[0]`.
 - `newPtrType(t)` wraps `t` in `args[0]`.
+- `newSliceType(t)` wraps `t` in `args[0]`.
 - `newFuncType(returnType, argTypes)` stores a deep copied return type under
   `funcReturnType` and the argument list under `funcArgTypes`. `args` is
   empty for function types.
@@ -78,7 +80,7 @@ bracket part would appear even though it has no source syntax.
 
 Function parameter types print `mut T` when the argument type is
 `typeMutable`. All other kinds with one argument print `name[arg]`; pointer
-types are special-cased before that and print `T*`.
+types are special-cased before that and print `T*`, and slices print `T[]`.
 
 Examples:
 
@@ -123,7 +125,8 @@ instead of the name. Equal types hash equally.
 1. Either side `typeError` -> true.
 2. Strip `typeMutable` from the actual side.
 3. Strip `typeMutable` from the expected side.
-4. If either side is `typeFunc` or `typePtr`, return `sameType`.
+4. If either side is `typeFunc`, `typePtr`, or `typeSlice`, return
+   `sameType`. Slices do not convert to or from pointers.
 5. Otherwise consult:
 
 | Actual | Expected |

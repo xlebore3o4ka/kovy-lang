@@ -58,17 +58,20 @@ missing separator is `errSyntax`. See
 
 <a id="SYN-GRAMMAR-TYPES"></a>
 ```ebnf
-type        = baseType { "*" | "(" [ typeArg { "," typeArg } [ "," ] ] ")" } ;
+type        = baseType { "*" | "[]"
+                       | "(" [ typeArg { "," typeArg } [ "," ] ] ")" } ;
 typeArg     = [ "mut" ] type ;
 baseType    = "int" | "bool" | "void" ;
 ```
 
 - `*` is a pointer suffix and may repeat: `int**`.
+- `[]` is a slice suffix and may repeat: `int[][]`.
 - `(` after a type starts a function type; it is not grouping.
 - A function type has the form `returnType(argType, ...)`.
 - `mut` in a type argument wraps the following type: `int(mut int, int)`.
-- The suffix loop may mix `*` and function types: `int(bool)*` is a pointer to
-  a function; `int*(bool)` is a function returning `int*`.
+- The suffix loop may mix `*`, `[]`, and function types: `int(bool)*` is a
+  pointer to a function; `int*(bool)` is a function returning `int*`;
+  `int[]*` is a pointer to a slice.
 - A `mut` at declaration level is written after the whole type and before the
   declared name, not before `int`.
 
@@ -143,7 +146,10 @@ comparison  = additive { ( ">" | "<" | ">=" | "<=" | "==" | "!=" ) additive } ;
 additive    = multiplicative { ( "+" | "-" ) multiplicative } ;
 multiplicative = unary { ( "*" | "/" | "%" ) unary } ;
 unary       = ( "+" | "-" | "not" | "#" | "addr" ) unary | postfix ;
-postfix     = primary { "(" [ expression { "," expression } [ "," ] ] ")" } ;
+postfix     = primary { "(" [ expression { "," expression } [ "," ] ] ")"
+                      | "[" expression "]"
+                      | "[" expression ".." expression "]"
+                      | "." IDENT } ;
 primary     = NUMBER
             | IDENT
             | "true"
@@ -155,8 +161,10 @@ primary     = NUMBER
 
 `=` is right-associative. Comparison, `and`, `or`, addition, and
 multiplication are left-associative. Unary operators bind tighter than binary
-operators. A postfix call binds tighter than a unary operator, so `#p()` means
-`#(p())`, not `(#p)()`. Use `(#p)()` to call through a function pointer.
+operators. The postfix chain also includes indexing `s[i]`, ranges `s[a..b]`,
+and field access `s.len`. A postfix call binds tighter than a unary operator,
+so `#p()` means `#(p())`, not `(#p)()`. Use `(#p)()` to call through a function
+pointer.
 
 `/` is integer division and is emitted as Nim `div`. `%` is the integer
 remainder and is emitted as Nim `mod`.
@@ -179,7 +187,8 @@ short form triggers when the token after `alloc` is a type keyword, `alloc int
 
 The `of type` suffix on an array literal is optional. Without it, the element
 type is inferred from the first element; an empty literal then has no type and
-triggers `ERR-errArrayTypeRequired`.
+triggers `ERR-errArrayTypeRequired`. An array literal returns a slice `T[]`;
+see [KOVY-SLICES](slices.md#KOVY-SLICES).
 
 ## Statement separators
 

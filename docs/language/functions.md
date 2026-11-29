@@ -59,6 +59,11 @@ int f(int a = 1):
 `ERR-errDefaultForbidden` is emitted for each parameter with a default, and
 the default is cleared before further processing.
 
+A parameter is a symbol declaration, so a function declaration cannot appear
+inside the parameter list. `int a(int b()):` is
+`ERR-errIllformedArgument`; write the function type before the name instead:
+`int a(int() b):`. A missing comma between parameters is `ERR-errSyntax`.
+
 ## Parameter passing
 
 <a id="SEM-FUNC-PARAMS"></a>
@@ -246,6 +251,8 @@ generated source; details are in
 - [ERR-errImmutableReturn](../errors/errImmutableReturn.md#ERR-errImmutableReturn)
 - [ERR-errWrongArity](../errors/errWrongArity.md#ERR-errWrongArity)
 - [ERR-errArgMismatch](../errors/errArgMismatch.md#ERR-errArgMismatch)
+- [ERR-errSyntax](../errors/errSyntax.md#ERR-errSyntax)
+- [ERR-errIllformedArgument](../errors/errIllformedArgument.md#ERR-errIllformedArgument)
 
 ## Tests
 

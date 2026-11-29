@@ -251,7 +251,7 @@ int* f():
 
   test "returning an array literal is rejected":
     check analyzeLifetime("""
-int* f():
+int[] f():
   return [1, 2, 3]
 """) == @[errReturnLocalPointer]
 
@@ -430,7 +430,9 @@ int* f():
 suite "lifetime analysis non-reference values":
   test "reading an int through pointer arithmetic is not a lifetime error":
     check analyzeLifetime("""
-int** mut board = [[0, 0], [0, 0]]
+int** mut board = alloc 2 of int*
+#board = alloc 2 of int
+#(board + 1) = alloc 2 of int
 int get(int x):
   return #(#(board + 0) + x)
 """).len == 0

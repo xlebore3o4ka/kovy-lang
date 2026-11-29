@@ -73,7 +73,7 @@ line, so the call's closing `)` is also missing from the recovered stream.
 
 <!-- expect-errors: errExpressionExpected, errSyntax -->
 ```kovy
-int* p = [1,,2]
+int[] p = [1,,2]
 ```
 
 The second element position contains a comma. The array parser then also fails

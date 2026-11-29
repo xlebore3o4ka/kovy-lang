@@ -135,13 +135,8 @@ nimble test --hints:off --warnings:off
 | alloc inside a branch in a loop is rejected | `ERR-errAllocInLoop` (`TRG-errAllocInLoop-branch`) |
 | alloc outside a loop is allowed | `SEM-PTR-ALLOC-MEMORY` |
 | alloc inside a function declared in a loop is allowed | `ERR-errAllocInLoop` (`TRG-errAllocInLoop-nested-function-allowed`) |
-| allocates and fills an int array | `SEM-ARR-MEMORY`, `INT-RUNTIME-ARRAYLIT` |
-| uses the explicit element type | `SEM-ARR-INFERENCE`, `SYN-ARRAY-LITERAL` |
-| infers bool elements | `SEM-ARR-INFERENCE` |
-| empty array literal | `SEM-ARR-INFERENCE`, `INT-RUNTIME-ARRAYLIT` |
-| array of function values | `SEM-ARR-FUNCTIONS` |
-| mutable pointer allows writing through an element | `SEM-MUT-PTR`, `SEM-MUT-WRITE`, `SEM-ARR-MEMORY` |
-| nested array literals | `SEM-ARR-NESTED` |
+| allocates and fills an int slice | `SEM-ARR-MEMORY`, `INT-RUNTIME-ARRAYLIT`, `INT-RUNTIME-SLICES` |
+| slice data can be used as a pointer | `SEM-SLICE-FIELDS`, `SEM-PTR-SLICES` |
 | mutable pointer variable | `SYN-PTR-DEREF`, `SEM-MUT-PTR` |
 | pointer arithmetic operand | `SEM-PTR-ARITHMETIC`, `SYN-PTR-DEREF` |
 | double dereference | `SYN-PTR-DEREF`, `SEM-PTR-RULES` |
@@ -199,6 +194,64 @@ nimble test --hints:off --warnings:off
 | prefers the closest visible name | `ERR-errUnknownSymbol`, `SEM-SCOPE-VISIBILITY` |
 | suggests function names | `ERR-errUnknownSymbol`, `SEM-SCOPE-FUNCTIONS` |
 | does not suggest a distant name | `ERR-errUnknownSymbol` |
+
+<a id="REF-TEST-MAP-SLICES"></a>
+## `tests/tSlice.nim`
+
+| Test | Covers |
+|---|---|
+| slice syntax | `SYN-TYPE-SLICE`, `SEM-TYPE-SLICE` |
+| nested slice syntax | `SYN-TYPE-SLICE`, `SEM-TYPE-SLICE` |
+| pointer to slice syntax | `SYN-TYPE-SLICE`, `SYN-PTR-TYPE` |
+| sameType compares slices exactly | `SEM-TYPE-SAME`, `SEM-TYPE-SLICE` |
+| hash is stable for slices | `SEM-TYPE-SAME` (internal hash contract) |
+| a literal has slice type | `SEM-ARR-INFERENCE`, `SEM-TYPE-SLICE` |
+| a literal is lowered to a slice | `INT-NIMGEN-SLICES`, `INT-RUNTIME-SLICES` |
+| a slice does not decay to a pointer | `ERR-errDoesNotFit`, `SEM-PTR-SLICES` |
+| a pointer is not a slice | `ERR-errDoesNotFit`, `SEM-PTR-SLICES` |
+| a slice can be converted with data | `SEM-SLICE-FIELDS`, `SEM-PTR-SLICES` |
+| a pointer can be sliced | `SYN-SLICE-RANGE`, `SEM-PTR-SLICES` |
+| indexing a slice returns the element | `SYN-SLICE-INDEX`, `INT-NIMGEN-SLICES` |
+| indexing a mutable slice can write | `SEM-MUT-WRITE`, `INT-NIMGEN-SLICES` |
+| indexing an immutable slice cannot write | `ERR-errImmutableAssignment`, `SEM-MUT-WRITE` |
+| indexing a pointer is rejected | `ERR-errSubscriptTarget` (`TRG-errSubscriptTarget-pointer-index`) |
+| pointer indexing is rejected even with a write | `ERR-errSubscriptTarget` |
+| a non-int index is rejected | `ERR-errSubscriptType` (`TRG-errSubscriptType-bool-index`) |
+| indexing a non-slice is rejected | `ERR-errSubscriptTarget` (`TRG-errSubscriptTarget-scalar-index`) |
+| len is an int | `SEM-SLICE-FIELDS` |
+| data is a pointer | `SEM-SLICE-FIELDS` |
+| a writable slice permits writing through data | `SEM-SLICE-FIELDS`, `SEM-MUT-WRITE` |
+| an immutable slice does not permit writing through data | `ERR-errImmutableAssignment` |
+| data is not assignable | `ERR-errImmutableAssignment` |
+| len is not assignable | `ERR-errImmutableAssignment` |
+| unknown fields are rejected | `ERR-errUnknownField` (`TRG-errUnknownField-slice-unknown`) |
+| fields on pointers are rejected | `ERR-errUnknownField` (`TRG-errUnknownField-pointer`) |
+| slicing a slice returns a slice | `SYN-SLICE-RANGE`, `SEM-SLICE-BOUNDS` |
+| slicing a pointer returns a slice | `SYN-SLICE-RANGE`, `SEM-PTR-SLICES` |
+| range bounds must be ints | `ERR-errSubscriptType` |
+| slicing a non-slice is rejected | `ERR-errSubscriptTarget` (`TRG-errSubscriptTarget-scalar-range`) |
+| a whole sub-slice is not assignable | `ERR-errImmutableAssignment` |
+| an element of a sub-slice is writable | `SEM-MUT-WRITE`, `INT-NIMGEN-SLICES` |
+| an element of an immutable sub-slice is not writable | `ERR-errImmutableAssignment` |
+| addr of a mutable slice yields a pointer to a slice | `SYN-PTR-ADDR`, `SEM-TYPE-SLICE` |
+| addr of an immutable slice is rejected | `ERR-errAddrFromImmutable` |
+| returning a local slice is rejected | `ERR-errReturnLocalPointer`, `SEM-PTR-LIFETIME` |
+| returning a local array literal is rejected | `ERR-errReturnLocalPointer` |
+| returning data of a local slice is rejected | `ERR-errReturnLocalPointer` |
+| storing a local slice into a global is rejected | `ERR-errStoreLocalPointer` |
+| storing data of a local slice into a global is rejected | `ERR-errStoreLocalPointer` |
+| returning a slice parameter is accepted | `SEM-PTR-LIFETIME` near miss |
+| returning a sub-slice of a parameter is accepted | `SEM-PTR-LIFETIME` near miss |
+| indexing, lengths, and sub-slice writes run | `SEM-SLICE-BOUNDS`, `INT-RUNTIME-SLICES` |
+| writing through data runs | `SEM-SLICE-FIELDS`, `INT-RUNTIME-SLICES` |
+| pointer ranges run | `SYN-SLICE-RANGE`, `INT-RUNTIME-SLICES` |
+| nested slices run | `SEM-ARR-NESTED`, `INT-RUNTIME-SLICES` |
+| empty ranges are allowed | `SEM-SLICE-BOUNDS` |
+| out-of-bounds indexing raises IndexDefect | `SEM-SLICE-BOUNDS` |
+| a negative index raises IndexDefect | `SEM-SLICE-BOUNDS` |
+| an out-of-bounds slice range raises RangeDefect | `SEM-SLICE-BOUNDS` |
+| a reversed slice range raises RangeDefect | `SEM-SLICE-BOUNDS` |
+| a negative pointer range raises RangeDefect | `SEM-SLICE-BOUNDS` |
 
 <a id="REF-TEST-MAP-TYPES"></a>
 ## `tests/tTypes.nim`

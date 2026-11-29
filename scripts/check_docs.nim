@@ -287,10 +287,8 @@ proc main() =
   for name in sourceKinds:
     if name notin kindSet:
       fail("source mentions unknown error identifier " & name)
-  if "errIllformedArgument" in sourceKinds:
-    fail("errIllformedArgument is marked declared-not-emitted but appears in source")
   for kind in kinds:
-    if kind != "errIllformedArgument" and kind notin sourceKinds:
+    if kind notin sourceKinds:
       fail("emitted kind " & kind & " is not mentioned in any compiler source file")
 
   # Error pages ------------------------------------------------------------
@@ -334,9 +332,7 @@ proc main() =
     if page.len == 0:
       continue
 
-    let expectedStatus =
-      if kind == "errIllformedArgument": "declared-not-emitted"
-      else: "emitted"
+    let expectedStatus = "emitted"
 
     if metadata(page, "kind") != kind:
       fail(path & ": kind metadata is '" & metadata(page, "kind") &

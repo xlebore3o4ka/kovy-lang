@@ -262,7 +262,9 @@ that value.
 - `alloc` and array literals are allowed at global scope but not inside loops.
 - Function pointers are ordinary pointer values with a function pointee type.
 - Overloads resolve by arity and parameter types.
-- Pointer arithmetic plus `#` is the only indexing mechanism.
+- This example uses pointer arithmetic plus `#` for element access. Slices
+  `T[]` would provide bounds-checked `[]` instead; see
+  [KOVY-SLICES](../language/slices.md#KOVY-SLICES).
 - Parentheses around a dereferenced function pointer are required before a
   call.
 
