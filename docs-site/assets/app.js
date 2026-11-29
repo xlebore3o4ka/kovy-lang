@@ -423,7 +423,9 @@
   }
 
   openButtons.forEach((button) => {
-    button.addEventListener("click", () => openSearch(button));
+    button.addEventListener("click", () => {
+      openSearch(button, button.dataset.searchQuery || "");
+    });
   });
 
   closeButtons.forEach((button) => {
@@ -600,6 +602,54 @@
       if (event.target.closest("a")) saveNavState();
     });
     window.addEventListener("pagehide", saveNavState);
+  }
+
+  /* ----------------------------------------------------------------------
+     Not-found page
+     ---------------------------------------------------------------------- */
+
+  const notFoundPath = document.getElementById("not-found-path");
+  if (notFoundPath) {
+    notFoundPath.textContent = `${location.pathname}${location.search}`;
+    notFoundPath.closest(".not-found-request")?.removeAttribute("hidden");
+  }
+
+  const notFoundSearch = document.getElementById("not-found-search");
+  if (notFoundSearch) {
+    // The 404 page is served for the original URL, so use its last path
+    // segment as a starting point for the search instead of leaving the
+    // reader with an empty query.  `root` is absolute on this page.
+    let basePath = "/";
+    try {
+      basePath = new URL(root || "/", location.href).pathname;
+    } catch {
+      /* keep the fallback */
+    }
+    let relative = location.pathname;
+    if (basePath !== "/" && relative.startsWith(basePath)) {
+      relative = relative.slice(basePath.length);
+    }
+    const segments = relative.split("/").filter(Boolean);
+    const rawSegment = segments[segments.length - 1] || "";
+    let suggestion = rawSegment;
+    try {
+      suggestion = decodeURIComponent(rawSegment);
+    } catch {
+      /* keep the raw segment */
+    }
+    suggestion = suggestion
+      .replace(/\.(?:html?|php|aspx?)$/i, "")
+      .replace(/[-_+]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 60)
+      .trim();
+
+    if (suggestion) {
+      notFoundSearch.dataset.searchQuery = suggestion;
+      notFoundSearch.textContent = `Search for “${suggestion}”`;
+      notFoundSearch.setAttribute("aria-label", `Search for ${suggestion}`);
+    }
   }
 
   /* ----------------------------------------------------------------------

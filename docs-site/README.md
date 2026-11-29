@@ -27,7 +27,14 @@ python3 docs-site/build.py \
 ```
 
 `--base-url` is also read from `KOVY_SITE_URL`; it is used for canonical
-links, Open Graph URLs, the sitemap and `robots.txt`.
+links, Open Graph URLs, the sitemap, `robots.txt` and the 404 page.
+
+The 404 page is special: GitHub Pages serves `404.html` for any missing URL
+while keeping the requested URL in the address bar. Its assets and navigation
+links therefore use absolute `--base-url` URLs instead of relative paths, so
+the page stays styled at any depth and under a project subpath such as
+`/kovy-lang/`. It also shows the requested path and prefills search with the
+last path segment.
 
 ## Preview
 
@@ -36,6 +43,19 @@ docs-site/serve.sh
 # http://127.0.0.1:8765
 ```
 
+Build with a local base URL when you want to inspect the 404 page or any
+absolute link locally:
+
+```bash
+python3 docs-site/build.py --base-url http://127.0.0.1:8765
+docs-site/serve.sh
+# http://127.0.0.1:8765/404.html
+```
+
+`serve.sh` is a plain static file server, so it does not emulate GitHub Pages'
+missing-path fallback. Open `404.html` directly for a styling check, or request
+a missing path on the deployed site to see the complete behaviour.
+
 ## Validate
 
 ```bash
@@ -43,7 +63,10 @@ python3 docs-site/check_site.py docs-site/site
 ```
 
 The check verifies required files, internal links and assets, canonical and
-Open Graph metadata, search-index targets, the sitemap and `robots.txt`.
+Open Graph metadata, search-index targets, the sitemap and `robots.txt`. For
+`404.html` it additionally requires an absolute `data-root` and checks that
+every same-origin link points at a real file, because relative links would
+break at the missing path.
 
 ## Assets
 

@@ -11,6 +11,7 @@ Usage:
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import sys
@@ -24,6 +25,54 @@ EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "tel:", "data:", "//")
 
 def fail(problems: list[str], message: str) -> None:
     problems.append(message)
+
+
+def check_not_found(site: Path, text: str, problems: list[str]) -> int:
+    """Validate that the 404 page is independent of the requested path.
+
+    GitHub Pages serves ``404.html`` for arbitrary URLs while keeping that
+    URL, so any relative asset or navigation link would resolve below the
+    missing path and return another 404.  The page must therefore root every
+    link at the absolute site URL.
+    """
+    match = re.search(r'<html\b[^>]*\bdata-root="([^"]*)"', text)
+    if not match:
+        fail(problems, "404.html: missing data-root")
+        return 0
+    root = html.unescape(match.group(1))
+    if not root.startswith(("http://", "https://")) or not root.endswith("/"):
+        fail(
+            problems,
+            f"404.html: data-root must be an absolute URL ending in '/', got {root!r}",
+        )
+        return 0
+
+    checked = 0
+    for attr in LINK_ATTRS:
+        for raw in re.findall(rf'{attr}="([^"]+)"', text):
+            value = html.unescape(raw.strip())
+            if not value or value.startswith(
+                ("#", "mailto:", "tel:", "data:", "javascript:")
+            ):
+                continue
+            if value.startswith(root):
+                path_part = unquote(
+                    value[len(root) :].split("#", 1)[0].split("?", 1)[0]
+                )
+                checked += 1
+                if path_part:
+                    target = (site / path_part).resolve()
+                    if not target.exists():
+                        fail(
+                            problems,
+                            f"404.html: missing target for {attr} -> {value}",
+                        )
+            elif value.startswith(("http://", "https://", "//")):
+                # External links, such as the repository, are fine.
+                continue
+            else:
+                fail(problems, f"404.html: {attr} must be absolute -> {value}")
+    return checked
 
 
 def main() -> int:
@@ -41,6 +90,11 @@ def main() -> int:
 
     texts: dict[Path, str] = {page: page.read_text(encoding="utf-8") for page in pages}
     local_refs = 0
+
+    not_found_refs = 0
+    not_found = texts.get(site / "404.html")
+    if not_found is not None:
+        not_found_refs = check_not_found(site, not_found, problems)
 
     for page, text in texts.items():
         rel = page.relative_to(site).as_posix()
@@ -125,6 +179,7 @@ def main() -> int:
     print(f"site: {site}")
     print(f"pages: {len(pages)}")
     print(f"local links/assets: {local_refs}")
+    print(f"not-found absolute links: {not_found_refs}")
     print(f"search entries: {search_entries}")
 
     if problems:

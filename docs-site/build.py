@@ -1085,21 +1085,28 @@ def home_page(groups: list[tuple[str, list[Page]]], pages: dict[str, Page], exam
 
 
 def not_found_page(groups: list[tuple[str, list[Page]]], page_count: int) -> str:
-    content = """
+    # GitHub Pages serves this file for any missing path while keeping the
+    # requested URL, so relative links would resolve below that path (for
+    # example /no-such-page/assets/style.css).  Everything on this page is
+    # therefore rooted at the absolute site URL, which also makes the page work
+    # under a project subpath such as /kovy-lang/.
+    root = f"{SITE_URL}/"
+    content = f"""
 <div class="home-shell not-found" id="main-content" tabindex="-1">
   <section class="not-found-card">
-    <p class="section-kicker">404</p>
+    <p class="section-kicker">404 · Page not found</p>
     <h1>This page does not exist.</h1>
     <p class="hero-lead">The link may be outdated, or the page was renamed. Try searching the reference or start from the home page.</p>
+    <p class="not-found-request" hidden>Requested: <code id="not-found-path"></code></p>
     <div class="hero-actions">
-      <a class="button button-primary" href="index.html">Back to the docs <span aria-hidden="true">→</span></a>
-      <button class="button button-ghost" type="button" data-open-search>Search the reference</button>
+      <a class="button button-primary" href="{root}index.html">Back to the docs <span aria-hidden="true">→</span></a>
+      <button class="button button-ghost" type="button" id="not-found-search" data-open-search>Search the reference</button>
     </div>
     <div class="not-found-links">
-      <a href="guides/hello-world.html">Hello world</a>
-      <a href="language/overview.html">Language overview</a>
-      <a href="reference/keywords.html">Keyword reference</a>
-      <a href="errors/index.html">Error catalogue</a>
+      <a href="{root}guides/hello-world.html">Hello world</a>
+      <a href="{root}language/overview.html">Language overview</a>
+      <a href="{root}reference/keywords.html">Keyword reference</a>
+      <a href="{root}errors/index.html">Error catalogue</a>
     </div>
   </section>
 </div>
@@ -1108,20 +1115,20 @@ def not_found_page(groups: list[tuple[str, list[Page]]], page_count: int) -> str
         head(
             "Page not found · Kovy docs",
             "This page does not exist in the Kovy documentation.",
-            "",
+            root,
             "404.html",
             canonical=None,
             noindex=True,
         )
         + '<body class="home-page not-found-page">'
         + '<a class="skip-link" href="#main-content">Skip to content</a>'
-        + header("")
+        + header(root)
         + '<div class="page-frame">'
         + '<div class="sidebar-backdrop" data-close-sidebar></div>'
-        + f'<aside class="sidebar">{render_sidebar(None, groups, page_count, "")}</aside>'
+        + f'<aside class="sidebar">{render_sidebar(None, groups, page_count, root)}</aside>'
         + content
         + "</div>"
-        + search_overlay("")
+        + search_overlay(root)
         + footer(None, page_count)
         + "</body></html>"
     )
