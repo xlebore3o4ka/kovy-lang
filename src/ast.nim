@@ -28,6 +28,7 @@ type
     nkIndex
     nkSlice
     nkField
+    nkCast
 
   Node* = ref object of RootObj
     kind*: NodeKind
@@ -103,6 +104,9 @@ type
   Field* = ref object of Expr
     target*: Expr
     field*: Token
+  Cast* = ref object of Expr
+    value*: Expr
+    typ*: Type
 
 proc newInvalidStmt*(token: Token): Stmt =
   InvalidStmt(kind: nkInvalid, token: token)
@@ -215,6 +219,9 @@ proc newSlice*(token: Token, target, start, finish: Expr): SliceExpr =
 proc newField*(token: Token, target: Expr, field: Token): Field =
   Field(kind: nkField, token: token, target: target, field: field)
 
+proc newCast*(token: Token, value: Expr, typ: Type): Cast =
+  Cast(kind: nkCast, token: token, value: value, typ: typ)
+
 proc addElif*(s: var seq[tuple[cond: Expr, elifThen: Block]],
               cond: Expr, elifThen: Block) =
   s.add((cond: cond, elifThen: elifThen))
@@ -222,7 +229,7 @@ proc addElif*(s: var seq[tuple[cond: Expr, elifThen: Block]],
 proc toStr*(expr: Expr): string
 
 proc postfixBaseToStr(expr: Expr): string =
-  if expr.kind in {nkBinary, nkUnary, nkAlloc}:
+  if expr.kind in {nkBinary, nkUnary, nkAlloc, nkCast}:
     "(" & expr.toStr & ")"
   else:
     expr.toStr
@@ -240,7 +247,7 @@ proc toStr*(expr: Expr): string =
   of nkUnary:
     let un = Unary(expr)
     let operand =
-      if un.value.kind == nkBinary: "(" & un.value.toStr & ")"
+      if un.value.kind in {nkBinary, nkCast}: "(" & un.value.toStr & ")"
       else: un.value.toStr
     if un.token.kind in {tkNot, tkAddr}:
       un.token.lexeme & " " & operand
@@ -269,6 +276,12 @@ proc toStr*(expr: Expr): string =
       s.finish.toStr & "]"
   of nkField:
     postfixBaseToStr(Field(expr).target) & "." & Field(expr).field.lexeme
+  of nkCast:
+    let c = Cast(expr)
+    let base =
+      if c.value.kind == nkBinary: "(" & c.value.toStr & ")"
+      else: c.value.toStr
+    base & " as " & c.typ.toStr
   else: ""
 
 proc toStr*(stmt: Stmt): string =

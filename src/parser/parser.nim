@@ -232,12 +232,20 @@ proc parseUnary(self: Parser, prevToken: Token): Expr =
   else:
     result = self.parsePostfix(prevToken)
 
-proc parseMulDiv(self: Parser, prevToken: Token): Expr =
+proc parseCast(self: Parser, prevToken: Token): Expr =
   result = self.parseUnary(prevToken)
+
+  while self.peekToken().kind == tkAs:
+    let t = self.nextToken()
+    let typ = self.parseType()
+    result = t.newCast(result, typ)
+
+proc parseMulDiv(self: Parser, prevToken: Token): Expr =
+  result = self.parseCast(prevToken)
 
   while self.peekToken().kind in {tkStar, tkSlash, tkPercent}:
     let t = self.nextToken()
-    result = t.newBinary(result, self.parseUnary(t))
+    result = t.newBinary(result, self.parseCast(t))
 
 proc parseAddSub(self: Parser, prevToken: Token): Expr =
   result = self.parseMulDiv(prevToken)

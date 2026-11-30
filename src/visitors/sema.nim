@@ -771,6 +771,9 @@ proc visit*(self: Sema, node: SliceExpr): Type =
   node.grantsWrite = node.target.grantsWrite
   return newSliceType(baseType.args[0])
 
+proc visit*(self: Sema, node: Cast): Type =
+  raise newException(ValueError, "not implemented")
+
 proc visit*(self: Sema, node: Field): Type =
   node.grantsWrite = false
   let targetType = self.visit(node.target)
@@ -1195,6 +1198,7 @@ proc visit*(self: Sema, node: Expr): Type =
   of nkIndex:  result = self.visit(Index(node))
   of nkSlice:  result = self.visit(SliceExpr(node))
   of nkField:  result = self.visit(Field(node))
+  of nkCast:   result = self.visit(Cast(node))
   else: result = newErrorType()
 
   node.resolvedType = result
