@@ -58,6 +58,10 @@ implementation, including current quirks. Adding a semantic rule means adding a
 | `SEM-TYPE-USER` | nominal user types | [types](../language/types.md#SEM-TYPE-USER) |
 | `SEM-TYPE-ALIAS` | type aliases | [types](../language/types.md#SEM-TYPE-ALIAS) |
 | `SEM-TYPE-STRUCT` | struct types | [types](../language/types.md#SEM-TYPE-STRUCT) |
+| `SEM-TYPE-FIELDS` | struct field access and mutability | [types](../language/types.md#SEM-TYPE-FIELDS) |
+| `SEM-TYPE-FIELD-DEFAULTS` | constant field initializers | [types](../language/types.md#SEM-TYPE-FIELD-DEFAULTS) |
+| `SEM-TYPE-RECURSIVE` | recursive type size checks | [types](../language/types.md#SEM-TYPE-RECURSIVE) |
+| `SEM-TYPE-CASTS` | explicit `as` casts | [types](../language/types.md#SEM-TYPE-CASTS) |
 | `SEM-TYPE-NO-IMPLICIT` | no implicit conversions | [types](../language/types.md#SEM-TYPE-NO-IMPLICIT) |
 
 <a id="REF-SEMANTICS-DECLARATIONS"></a>

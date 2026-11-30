@@ -131,7 +131,9 @@ become Nim `proc`s; other global statements are emitted in order inside the
 block. Function calls use generated names, `alloc` calls runtime alloca
 helpers, and array literals are wrapped into `kovySlice(kovyArrayLit(...), n)`.
 Indexing, ranges, and fields lower to `kovyIndex`, `kovySliceRange`, and
-`KovySlice` field access.
+`KovySlice` field access; a declared struct field is a plain Nim object field
+selection. Type declarations become Nim aliases or objects, and casts become
+Nim `cast` expressions.
 
 See [INT-NIMGEN-EMIT](../internals/nimgen.md#INT-NIMGEN-EMIT) and
 [INT-RUNTIME](../internals/runtime.md#INT-RUNTIME).

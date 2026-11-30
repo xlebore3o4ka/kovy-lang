@@ -132,12 +132,16 @@ declared `int[] mut s`.
 <a id="SEM-SLICE-FIELDS"></a>
 ### `data` and `len`
 
-Fields are currently defined only for slices:
+Slices expose two built-in fields:
 
 | Field | Type | Writable? | Meaning |
 |---|---|---|---|
 | `data` | `T*` | no | pointer to the first element |
 | `len` | `int` | no | number of visible elements |
+
+Declared `type X:` structs expose their own named fields as well; see
+[SEM-TYPE-FIELDS](types.md#SEM-TYPE-FIELDS). A struct field is resolved through
+the nominal type, while `data` and `len` are the only fields of a slice.
 
 ```kovy
 int[] s = [10, 20, 30]
@@ -162,7 +166,8 @@ int[] s = [10, 20, 30]
 #(s.data + 1) = 21
 ```
 
-Unknown fields and fields on non-slices are `ERR-errUnknownField`:
+Unknown slice fields and fields on types without fields are
+`ERR-errUnknownField`:
 
 <!-- expect-errors: errUnknownField -->
 ```kovy

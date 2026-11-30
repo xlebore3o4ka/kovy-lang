@@ -30,13 +30,13 @@ exact typing rule in sema.
 | `not` | `tkNot` | unary word operator | prefix | `bool` |
 | `#` | `tkHash` | unary prefix | prefix | pointee type |
 | `addr` | `tkAddr` | unary prefix | prefix | pointer to operand type |
-| `as` | `tkAs` | cast / alias separator | left | not implemented (parser only) |
+| `as` | `tkAs` | cast / alias separator | left | target type; `type X as T` aliases `T` |
 | `=` | `tkEquals` | assignment and type declaration | right | mutable inner type; `type X = T` has no value |
 | `:` | `tkColon` | block introducer | n/a | statement structure |
 | `(` `)` | `tkLParen`, `tkRParen` | grouping, call, type | n/a | grouping/call/type |
 | `[` `]` | `tkLBracket`, `tkRBracket` | array literal, index, range, type suffix | n/a | slice `T[]`, element, or sub-slice |
 | `..` | `tkDotDot` | range | n/a | slice of the target's element type |
-| `.` | `tkDot` | field access | n/a | `T*` for `data`, `int` for `len` |
+| `.` | `tkDot` | field access | n/a | slice `data`/`len` or a declared struct field |
 | `,` | `tkComma` | list separator | n/a | none |
 | `;` | `tkEOS` | statement separator | n/a | statement structure |
 | `!` | `tkBang` | token only | n/a | no production |
@@ -115,9 +115,10 @@ The cast binds between unary and multiplicative operators: `-x as int` is
 `(-x) as int`, `n * m as int` is `n * (m as int)`, and `x as int as bool` is
 `(x as int) as bool`. It is left-associative and may chain.
 
-Only the parser and AST implement casts: sema raises `ValueError("not
-implemented")` for an `nkCast` node. The alias form is fully handled by the
-parser and erases `X` to the target type. See
+Sema checks the cast with `canCast` and reports `ERR-errInvalidCast` for an
+unsafe pair; the accepted set is in
+[SEM-TYPE-CASTS](../language/types.md#SEM-TYPE-CASTS). The alias form erases
+`X` to the target type. See
 [SYN-EXPR-CAST](../language/expressions.md#SYN-EXPR-CAST) and
 [SYN-TYPE-DECL](../language/types.md#SYN-TYPE-DECL).
 

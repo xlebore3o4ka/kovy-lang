@@ -31,8 +31,8 @@ See [declarations](declarations.md#KOVY-DECLARATIONS).
 <a id="SYN-STMT-TYPE"></a>
 ### Type declaration statement
 
-A `type` declaration is a statement and may appear at global scope or inside a
-block. It introduces a type name rather than a variable:
+A `type` declaration is a statement but may appear only at global scope. It
+introduces a type name rather than a variable:
 
 ```kovy
 type UserID = int

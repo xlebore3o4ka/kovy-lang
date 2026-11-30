@@ -34,6 +34,7 @@ the language grows.
 | `parseDecl` | [declarations](../language/declarations.md#SYN-DECL-GROUP) |
 | `parseFuncDecl` | [functions](../language/functions.md#SYN-FUNC-DECL) |
 | `parseTypeDecl` | [type declarations](../language/types.md#SYN-TYPE-DECL) |
+| `parseStructStmt` | [struct fields](../language/types.md#SEM-TYPE-FIELDS) |
 | `parseType` | [type syntax](../language/types.md#SYN-TYPE-SYNTAX) |
 | `parseAlloc` | [alloc](../language/pointers.md#SYN-ALLOC) |
 | `parseArrayLit` | [array literal](../language/arrays.md#SYN-ARRAY-LITERAL) |
@@ -74,7 +75,7 @@ the language grows.
 | `nkArrayLit` | [arrays](../language/arrays.md#SYN-ARRAY-LITERAL) |
 | `nkIndex` | [slices](../language/slices.md#SYN-SLICE-INDEX) |
 | `nkSlice` | [slices](../language/slices.md#SYN-SLICE-RANGE) |
-| `nkField` | [slices](../language/slices.md#SEM-SLICE-FIELDS) |
+| `nkField` | [slices](../language/slices.md#SEM-SLICE-FIELDS), [struct fields](../language/types.md#SEM-TYPE-FIELDS) |
 | `nkCast` | [casts](../language/expressions.md#SYN-EXPR-CAST) |
 | `nkTypeDecl` | [type declarations](../language/types.md#SYN-TYPE-DECL) |
 
@@ -105,6 +106,10 @@ the language grows.
 | symbol tables and scopes | [scopes](../language/scopes.md#KOVY-SCOPES) |
 | declaration checking | [declarations](../language/declarations.md#SEM-DECL-RULES) |
 | `fits`, `sameType`, conversion cost | [types](../language/types.md#SEM-TYPE-FITS) |
+| type declarations, nominal identity, aliases | [types](../language/types.md#SEM-TYPE-DECL) |
+| struct fields and field defaults | [types](../language/types.md#SEM-TYPE-FIELDS) |
+| recursive type size checks | [types](../language/types.md#SEM-TYPE-RECURSIVE) |
+| explicit casts | [types](../language/types.md#SEM-TYPE-CASTS) |
 | binary and unary typing | [expressions](../language/expressions.md#SYN-EXPR-BINARY) |
 | assignment and mutability | [mutability](../language/mutability.md#SEM-MUT-WRITE) |
 | calls and function values | [functions](../language/functions.md#SEM-FUNC-CALL) |
@@ -124,6 +129,9 @@ the language grows.
 |---|---|
 | name encoding and mangling | [nimgen](../internals/nimgen.md#INT-NIMGEN-NAMES) |
 | declaration emission | [nimgen](../internals/nimgen.md#INT-NIMGEN-EMIT) |
+| type declarations and struct fields | [nimgen](../internals/nimgen.md#INT-NIMGEN-TYPEDECL) |
+| field defaults | [nimgen](../internals/nimgen.md#INT-NIMGEN-DEFAULTS) |
+| explicit casts | [nimgen](../internals/nimgen.md#INT-NIMGEN-CASTS) |
 | calls and overloads | [nimgen](../internals/nimgen.md#INT-NIMGEN-CALLS) |
 | assignment through calls | [nimgen](../internals/nimgen.md#INT-NIMGEN-ASSIGN) |
 | alloc and array literals | [nimgen](../internals/nimgen.md#INT-NIMGEN-MEMORY) |
@@ -153,6 +161,7 @@ All current `ErrorKind` values must have exactly one page. Status meanings:
 | `errExpressionExpected` | parser | emitted | [ERR-errExpressionExpected](../errors/errExpressionExpected.md#ERR-errExpressionExpected) |
 | `errStatementExpected` | parser | emitted | [ERR-errStatementExpected](../errors/errStatementExpected.md#ERR-errStatementExpected) |
 | `errDoesNotFit` | sema | emitted | [ERR-errDoesNotFit](../errors/errDoesNotFit.md#ERR-errDoesNotFit) |
+| `errInvalidCast` | sema | emitted | [ERR-errInvalidCast](../errors/errInvalidCast.md#ERR-errInvalidCast) |
 | `errBinaryMismatch` | sema | emitted | [ERR-errBinaryMismatch](../errors/errBinaryMismatch.md#ERR-errBinaryMismatch) |
 | `errUnaryMismatch` | sema | emitted | [ERR-errUnaryMismatch](../errors/errUnaryMismatch.md#ERR-errUnaryMismatch) |
 | `errRedeclaration` | parser/sema | emitted | [ERR-errRedeclaration](../errors/errRedeclaration.md#ERR-errRedeclaration) |
@@ -160,6 +169,7 @@ All current `ErrorKind` values must have exactly one page. Status meanings:
 | `errSliceAssignment` | sema | emitted | [ERR-errSliceAssignment](../errors/errSliceAssignment.md#ERR-errSliceAssignment) |
 | `errContextScope` | sema | emitted | [ERR-errContextScope](../errors/errContextScope.md#ERR-errContextScope) |
 | `errIllformedArgument` | parser | emitted | [ERR-errIllformedArgument](../errors/errIllformedArgument.md#ERR-errIllformedArgument) |
+| `errIllformedField` | parser, sema | emitted | [ERR-errIllformedField](../errors/errIllformedField.md#ERR-errIllformedField) |
 | `errVoidReturnValue` | sema | emitted | [ERR-errVoidReturnValue](../errors/errVoidReturnValue.md#ERR-errVoidReturnValue) |
 | `errReturnValueExpected` | sema | emitted | [ERR-errReturnValueExpected](../errors/errReturnValueExpected.md#ERR-errReturnValueExpected) |
 | `errNotCallable` | sema | emitted | [ERR-errNotCallable](../errors/errNotCallable.md#ERR-errNotCallable) |
@@ -170,6 +180,7 @@ All current `ErrorKind` values must have exactly one page. Status meanings:
 | `errNotAllPathsReturn` | sema | emitted | [ERR-errNotAllPathsReturn](../errors/errNotAllPathsReturn.md#ERR-errNotAllPathsReturn) |
 | `errUnreachableCode` | sema | emitted | [ERR-errUnreachableCode](../errors/errUnreachableCode.md#ERR-errUnreachableCode) |
 | `errForwardOutsideGlobal` | sema | emitted | [ERR-errForwardOutsideGlobal](../errors/errForwardOutsideGlobal.md#ERR-errForwardOutsideGlobal) |
+| `errTypeOutsideGlobal` | sema | emitted | [ERR-errTypeOutsideGlobal](../errors/errTypeOutsideGlobal.md#ERR-errTypeOutsideGlobal) |
 | `errFuncSignatureMismatch` | sema | emitted | [ERR-errFuncSignatureMismatch](../errors/errFuncSignatureMismatch.md#ERR-errFuncSignatureMismatch) |
 | `errFuncRedefinition` | sema | emitted | [ERR-errFuncRedefinition](../errors/errFuncRedefinition.md#ERR-errFuncRedefinition) |
 | `errUnresolvedForward` | sema | emitted | [ERR-errUnresolvedForward](../errors/errUnresolvedForward.md#ERR-errUnresolvedForward) |
@@ -179,6 +190,7 @@ All current `ErrorKind` values must have exactly one page. Status meanings:
 | `errAmbiguousFunctionReference` | sema | emitted | [ERR-errAmbiguousFunctionReference](../errors/errAmbiguousFunctionReference.md#ERR-errAmbiguousFunctionReference) |
 | `errEmptyFunctionBody` | parser | emitted | [ERR-errEmptyFunctionBody](../errors/errEmptyFunctionBody.md#ERR-errEmptyFunctionBody) |
 | `errDefaultForbidden` | sema | emitted | [ERR-errDefaultForbidden](../errors/errDefaultForbidden.md#ERR-errDefaultForbidden) |
+| `errNotCompileTimeValue` | sema | emitted | [ERR-errNotCompileTimeValue](../errors/errNotCompileTimeValue.md#ERR-errNotCompileTimeValue) |
 | `errAllocCount` | sema | emitted | [ERR-errAllocCount](../errors/errAllocCount.md#ERR-errAllocCount) |
 | `errAllocVoid` | sema | emitted | [ERR-errAllocVoid](../errors/errAllocVoid.md#ERR-errAllocVoid) |
 | `errAllocInLoop` | sema | emitted | [ERR-errAllocInLoop](../errors/errAllocInLoop.md#ERR-errAllocInLoop) |
@@ -192,4 +204,5 @@ All current `ErrorKind` values must have exactly one page. Status meanings:
 | `errStoreLocalPointer` | lifetime | emitted | [ERR-errStoreLocalPointer](../errors/errStoreLocalPointer.md#ERR-errStoreLocalPointer) |
 | `errArgLifetimeEscape` | lifetime | emitted | [ERR-errArgLifetimeEscape](../errors/errArgLifetimeEscape.md#ERR-errArgLifetimeEscape) |
 | `errUnknownLifetime` | lifetime | emitted | [ERR-errUnknownLifetime](../errors/errUnknownLifetime.md#ERR-errUnknownLifetime) |
-| `errNonConcreteType` | nimgen | emitted | [ERR-errNonConcreteType](../errors/errNonConcreteType.md#ERR-errNonConcreteType) |
+| `errNonConcreteType` | sema, nimgen | emitted | [ERR-errNonConcreteType](../errors/errNonConcreteType.md#ERR-errNonConcreteType) |
+| `errRecursiveType` | sema | emitted | [ERR-errRecursiveType](../errors/errRecursiveType.md#ERR-errRecursiveType) |

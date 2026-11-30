@@ -66,6 +66,12 @@ proc newFuncType*(returnType: Type, argTypes: seq[Type]): Type =
 proc newUserType*(name: string, underlying: Type): Type =
   Type(name: name, args: @[underlying], kind: typeUser)
 
+proc newUserPlaceholderType*(name: string): Type =
+  ## A name-only nominal type used while parsing the declaration that defines
+  ## it.  It lets `type User:` refer to `User` in its own fields.  The tracker
+  ## replaces it with the full declaration as soon as the body is parsed.
+  Type(name: name, args: @[], kind: typeUser)
+
 proc newStructType*(fields: seq[StructField]): Type =
   Type(name: "", args: @[], kind: typeStruct, fields: fields)
 
@@ -115,6 +121,11 @@ proc sameType*(a, b: Type): bool =
         return false
       if not sameType(a.fields[i].typ, b.fields[i].typ):
         return false
+  of typeUser:
+    # Nominal identity is the declaration name.  A placeholder (empty args)
+    # and the full declaration must compare equal; otherwise a self-reference
+    # would not fit its own type.
+    return a.name == b.name
   else:
     if a.name != b.name:
       return false
@@ -136,6 +147,9 @@ proc hash*(typ: Type): Hash =
     for field in typ.fields:
       result = result !& hash(field.name)
       result = result !& hash(field.typ)
+  of typeUser:
+    # Must agree with `sameType`, which identifies nominal types by name only.
+    return !$ (result !& hash(typ.name))
   else:
     result = result !& hash(typ.name)
   for t in typ.args:

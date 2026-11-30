@@ -1,6 +1,6 @@
 import lexer, tokens
 import ../[errors, ast, types]
-import ../type_tracker
+import ../typeTracker
 import std/[macros, tables]
 
 type
@@ -302,9 +302,27 @@ template exprUnwrap(exprRes: Expr): untyped =
     return value.token.newInvalidStmt()
   value
 
-proc parseStmts(self: Parser, b: Block) =
+proc parseStructStmt(self: Parser): Stmt =
+  ## A struct body contains field declarations only, so an identifier in type
+  ## position is always intended to be a type.  Reporting that directly avoids
+  ## parsing it as an expression statement and cascading into indent errors.
+  let t = self.peekToken()
+  if t.kind == tkIdent and not self.isType(t):
+    self.newError(errTypeSyntax, t)
+    # Skip the rest of this field line.  Leaving the tokens in place would
+    # make the block separator look like a syntax error and cascade into the
+    # following declaration.
+    while self.peekToken().kind notin {tkEOS, tkEOF, tkDedent}:
+      discard self.nextToken()
+    return t.newInvalidStmt()
+  self.parseStmt()
+
+proc parseStmts(self: Parser, b: Block, structBody = false) =
   while self.peekToken().kind notin {tkEOF, tkDedent}:
-    b.stmts.add self.parseStmt()
+    if structBody:
+      b.stmts.add self.parseStructStmt()
+    else:
+      b.stmts.add self.parseStmt()
     # An indented compound statement (branch/while/func) ends with a block whose dedent
     # already serves as the separator; an inline one ends with the following EOS.
     if b.stmts[^1].kind in {nkBranch, nkWhile, nkFuncDecl, nkTypeDecl} and self.peekToken().kind != tkEOS:
@@ -326,7 +344,8 @@ proc parseStmts(self: Parser, b: Block) =
       break
 
 proc parseBlock(self: Parser, requireBody: bool = false,
-                preColon: Token = Token()): tuple[ok: bool, res: Stmt] =
+                preColon: Token = Token(),
+                structBody: bool = false): tuple[ok: bool, res: Stmt] =
   var colon: Token
   if preColon.kind == tkColon:
     colon = preColon
@@ -341,7 +360,10 @@ proc parseBlock(self: Parser, requireBody: bool = false,
   let b = colon.newBlock(@[])
 
   if self.peekToken().kind != tkIndent:
-    b.stmts.add self.parseStmt()
+    if structBody:
+      b.stmts.add self.parseStructStmt()
+    else:
+      b.stmts.add self.parseStmt()
     # Inline block ends with an EOS. An inline statement followed by an indented
     # block is contradictory indentation, so report errIndent; otherwise verify the
     # EOS is present. Do not consume it: consuming is the parent's (parseStmts)
@@ -357,7 +379,7 @@ proc parseBlock(self: Parser, requireBody: bool = false,
   discard self.expect(tkIndent, "...:\\n  " & self.peekToken().lexeme & "...\\n").ifUnexpected:
     return (false, it.newInvalidStmt())
 
-  self.parseStmts(b)
+  self.parseStmts(b, structBody)
 
   discard self.expect(tkDedent, "...:\\n  ...\\n" & self.peekToken().lexeme).ifUnexpected:
       return (false, it.newInvalidStmt())
@@ -411,7 +433,9 @@ proc parseFuncDecl*(self: Parser, typ: Type, mut: bool, name: Token): Stmt =
         break
 
       discard self.nextToken()
-      if self.peekToken().kind != tkIdent:
+      # A comma followed by a type starts a new parameter group; a comma
+      # followed by a plain identifier continues the current group.
+      if self.peekToken().kind != tkIdent or self.isType(self.peekToken()):
         atNextGroup = true
         break
 
@@ -546,35 +570,53 @@ proc parseTypeDecl(self: Parser, t: Token): Stmt =
         self.peekToken().mean, "int field")
       return name.newInvalidStmt()
 
-    body = self.parseBlock(preColon = colon).blockUnwrap()
+    # Register a name-only placeholder before parsing the body so the type can
+    # refer to itself (`type User:` / `User* next`).  It is replaced by the
+    # full declaration below, or removed when the body is malformed.
+    discard self.types.defineType(name.lexeme, name,
+      newUserPlaceholderType(name.lexeme))
+
+    let blockRes = self.parseBlock(preColon = colon, structBody = true)
+    if not blockRes.ok:
+      # Keep the node kind `nkTypeDecl` so statement separation treats the
+      # consumed block as a complete statement.  Sema ignores error-typed
+      # declarations.
+      self.types.removeType(name.lexeme)
+      return name.newTypeDecl(operator, newErrorType(), nil)
+    body = Block(blockRes.res)
 
     var fields: seq[StructField]
     var valid = true
     for stmt in body.stmts:
       if stmt.kind == nkDecl:
         let decl = Decl(stmt)
-        for entry in decl.declEntries:
-          fields.add StructField(name: entry.name, typ: decl.typ)
+        if decl.mut:
+          # Fields do not have their own mutability: only the struct variable
+          # decides whether its fields may be assigned.
+          for entry in decl.declEntries:
+            self.errors.add errors.newError(errIllformedField,
+              entry.token.file, entry.token.line, entry.token.col,
+              entry.token.lexeme.len, @[entry.name])
+          valid = false
+        else:
+          for entry in decl.declEntries:
+            fields.add StructField(name: entry.name, typ: decl.typ)
       elif stmt.kind == nkInvalid or
            (stmt.kind == nkExprStmt and ExprStmt(stmt).expr.kind == nkInvalid):
         # The statement itself is already malformed; its error was reported
         # while it was parsed, so do not report a second one here.
         valid = false
       else:
-        # Struct bodies contain declarations only; functions and nested type
-        # declarations are not fields.
-        let found =
-          case stmt.kind
-          of nkFuncDecl: "function declaration"
-          of nkTypeDecl: "type declaration"
-          else: stmt.token.mean
-        self.errors.add errors.newError(errSyntax, stmt.token.file,
+        # Struct bodies contain field declarations only; functions and nested
+        # type declarations are not fields.
+        self.errors.add errors.newError(errIllformedField, stmt.token.file,
           stmt.token.line, stmt.token.col, stmt.token.lexeme.len,
-          @["declaration", found, "int field"])
+          @[stmt.token.lexeme])
         valid = false
 
     if not valid:
-      return name.newInvalidStmt()
+      self.types.removeType(name.lexeme)
+      return name.newTypeDecl(operator, newErrorType(), body)
 
     underlying = newStructType(fields)
   else:
@@ -587,7 +629,11 @@ proc parseTypeDecl(self: Parser, t: Token): Stmt =
     if operator.kind == tkAs: underlying
     else: newUserType(name.lexeme, underlying)
 
-  discard self.types.defineType(name.lexeme, name, declared)
+  if operator.kind == tkColon:
+    # Replace the self-reference placeholder with the complete declaration.
+    self.types.replaceType(name.lexeme, name, declared)
+  else:
+    discard self.types.defineType(name.lexeme, name, declared)
   return name.newTypeDecl(operator, declared, body)
 
 proc parseStmt(self: Parser): Stmt =

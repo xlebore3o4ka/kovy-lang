@@ -1,15 +1,22 @@
 import ../[ast, types, builtins]
 import ../parser/tokens
 import ../errors
-import std/[os, strutils]
+import std/[os, strutils, tables]
 
 type
+  FieldDefault = object
+    name: string
+    value: Expr
+
   Nimgen* = ref object
     indentLevel*: Natural = 0
     blockMarker*: string = ":"
     tmpCounter: Natural = 0
     errors*: ErrorContext
     syskovyPath*: string
+    # Constant field initializers by declared nominal type name.  They are
+    # applied when a struct variable has no source initializer.
+    typeDefaults: Table[string, seq[FieldDefault]]
 
 proc newNimgen*(errors: ErrorContext, syskovyPath: string = ""): Nimgen =
   doAssert errors != nil, "Nimgen requires an ErrorContext"
@@ -40,7 +47,7 @@ const nimKeywords = [
   "isnot", "iterator", "let", "macro", "method", "mixin", "mod", "nil", "not",
   "notin", "object", "of", "or", "out", "proc", "ptr", "raise", "ref",
   "return", "shl", "shr", "static", "template", "try", "tuple", "type",
-  "using", "var", "when", "while", "xor", "yield"
+  "using", "var", "when", "while", "xor", "yield", "result"
 ]
 
 const reservedNames = [
@@ -199,7 +206,7 @@ proc visit*(self: Nimgen, node: Block): string =
   for n, stmt in node.stmts:
     emit self.indent(), self.visit(stmt)
     let newline = if len - n > 1: "\n" else: ""
-    if stmt.kind in {nkBranch, nkWhile, nkFuncDecl}:
+    if stmt.kind in {nkBranch, nkWhile, nkFuncDecl, nkTypeDecl}:
       emit newline
     else:
       emit ";" & newline
@@ -242,6 +249,8 @@ proc nimType(self: Nimgen, typ: Type, token: Token): string =
       return "kovyRuntime.KovySlice[int]"
     return "kovyRuntime.KovySlice[" &
       self.nimType(typ.args[0], token) & "]"
+  of typeUser:
+    return normSym(typ.name)
   else:
     return typ.toStr()
 
@@ -274,20 +283,97 @@ proc visit*(self: Nimgen, node: SliceExpr): string =
   emit "kovyRuntime.kovySliceRange(", self.visit(node.target), ", ",
        self.visit(node.start), ", ", self.visit(node.finish), ")"
 
+proc visit*(self: Nimgen, node: Cast): string =
+  if node.value.resolvedTypeSet and sameType(node.value.resolvedType, node.typ):
+    # An alias is already the target type; an identity cast would add no
+    # information and can be rejected for closure values.
+    emit self.visit(node.value)
+  else:
+    emit "cast[", self.nimType(node.typ, node.token), "](",
+         self.visit(node.value), ")"
+
 proc visit*(self: Nimgen, node: Field): string =
-  emit "(", self.visit(node.target), ").", node.field.lexeme
+  emit "(", self.visit(node.target), ").", normSym(node.field.lexeme)
+
+proc fieldDefault(self: Nimgen, typeName, fieldName: string): Expr =
+  if self.typeDefaults.hasKey(typeName):
+    for item in self.typeDefaults[typeName]:
+      if item.name == fieldName:
+        return item.value
+
+proc defaultCtor(self: Nimgen, typ: Type): string =
+  ## Build a Nim object constructor for the constant field defaults of a
+  ## nominal struct.  A field whose own struct type has defaults is initialized
+  ## recursively, so defaults nested by value are preserved.
+  let t = if typ.kind == typeMutable: typ.args[0] else: typ
+  if t.kind != typeUser or t.args.len == 0 or t.args[0].kind != typeStruct:
+    return ""
+
+  var parts: seq[string]
+  for field in t.args[0].fields:
+    let explicit = self.fieldDefault(t.name, field.name)
+    if explicit != nil:
+      parts.add normSym(field.name) & ": " & self.visit(explicit)
+    else:
+      let nested = self.defaultCtor(field.typ)
+      if nested.len > 0:
+        parts.add normSym(field.name) & ": " & nested
+
+  if parts.len > 0:
+    return normSym(t.name) & "(" & parts.join(", ") & ")"
+
+proc visit*(self: Nimgen, node: TypeDecl): string =
+  if node.typ.kind == typeError:
+    return ""
+
+  let name = normSym(node.token.lexeme)
+
+  if node.operator.kind == tkColon:
+    if node.typ.kind != typeUser or node.typ.args.len == 0 or
+        node.typ.args[0].kind != typeStruct:
+      return ""
+    let structType = node.typ.args[0]
+
+    # Field initializers are constant defaults.  Nim objects cannot carry
+    # per-field defaults, so record them and apply a constructor wherever a
+    # variable of this type is declared without an initializer.
+    if node.body != nil:
+      var defaults: seq[FieldDefault]
+      for stmt in node.body.stmts:
+        if stmt.kind == nkDecl:
+          for entry in Decl(stmt).declEntries:
+            if entry.value != nil:
+              defaults.add FieldDefault(name: entry.name, value: entry.value)
+      self.typeDefaults[node.token.lexeme] = defaults
+
+    emit "type ", name, " = object"
+    for field in structType.fields:
+      emit "\n", self.indent(), "  ", normSym(field.name), ": ",
+           self.nimType(field.typ, node.token)
+  else:
+    # `type X = T` and `type X as T` both use an alias in generated Nim: the
+    # nominal distinction is already enforced by sema, and the alias keeps
+    # assignment and field access free of runtime conversion.
+    let underlying =
+      if node.operator.kind == tkAs: node.typ
+      elif node.typ.kind == typeUser and node.typ.args.len > 0: node.typ.args[0]
+      else: node.typ
+    emit "type ", name, " = ", self.nimType(underlying, node.token)
 
 proc visit*(self: Nimgen, node: Decl): string =
   let typ = self.nimType(node.typ, node.token)
+  let ctor = self.defaultCtor(node.typ)
   for i, entry in node.declEntries:
     if i > 0:
       emit "; "
     # `let` requires an initializer in Nim, so uninitialized declarations use
     # `var`; Kovy's own sema still enforces immutability for non-mut symbols.
-    emit (if node.mut or entry.value == nil: "var " else: "let "),
+    emit (if node.mut or (entry.value == nil and ctor.len == 0): "var " else: "let "),
          normSym(entry.name), ": ", typ
     if entry.value != nil:
       emit " = ", self.visit(entry.value)
+    elif ctor.len > 0:
+      emit " = ", ctor
 
 proc visit*(self: Nimgen, node: Branch): string =
   emit "if ", self.visit(node.cond), self.visit(node.ifThen)
@@ -342,6 +428,7 @@ proc visit*(self: Nimgen, node: Expr): string =
   of nkIndex:  self.visit(Index(node))
   of nkSlice:  self.visit(SliceExpr(node))
   of nkField:  self.visit(Field(node))
+  of nkCast:   self.visit(Cast(node))
   else: ""
 
 proc visit*(self: Nimgen, node: Stmt): string =
@@ -354,6 +441,7 @@ proc visit*(self: Nimgen, node: Stmt): string =
   of nkBreak:    self.visit(Break(node))
   of nkContinue: self.visit(Continue(node))
   of nkFuncDecl: self.visit(FuncDecl(node))
+  of nkTypeDecl: self.visit(TypeDecl(node))
   of nkReturn:   self.visit(Return(node))
   else: ""
 

@@ -68,6 +68,8 @@ Sema annotates each expression with `grantsWrite`. The rules are:
 | range `s[a..b]` | target's `grantsWrite` |
 | field `s.data` | target's `grantsWrite` |
 | field `s.len` | false |
+| declared struct field | true when the struct variable is mutable and the field is not a slice |
+| slice-valued struct field | false for writing through the slice |
 | call | true only when the function return type is mutable |
 | number, bool, other unary/binary | false |
 
@@ -97,12 +99,31 @@ int[] t = [3, 4]
 s[0..2] = t
 ```
 
-The fields themselves are never assignable, even on a mutable slice:
+The `data` and `len` fields are never assignable, even on a mutable slice:
 
 <!-- expect-errors: errImmutableAssignment -->
 ```kovy
 int[] mut s = [1, 2]
 s.len = 3
+```
+
+A declared struct field is different: it is an assignment target when the
+struct variable is mutable.
+
+<!-- expect-errors: OK -->
+```kovy
+type Point:
+  int x
+Point mut p
+p.x = 1
+```
+
+<!-- expect-errors: errImmutableAssignment -->
+```kovy
+type Point:
+  int x
+Point p
+p.x = 1
 ```
 
 `data` carries write permission, so a writable slice can write through the

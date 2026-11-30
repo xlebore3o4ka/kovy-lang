@@ -110,19 +110,25 @@ Default values are parsed but rejected by sema with
 A function without `:` has no body and is a forward declaration. A function
 with `:` must have a non-empty body (`ERR-errEmptyFunctionBody`).
 
-A type declaration introduces one type name:
+A type declaration introduces one type name and is allowed only at global
+scope. A declaration inside a function body, a branch, or a loop reports
+`ERR-errTypeOutsideGlobal`.
 
 - `type X = T` declares a new nominal type whose underlying type is `T`;
 - `type X as T` declares `X` as an alias for `T`;
-- `type X:` declares a nominal wrapper over an anonymous struct whose fields
-  are the declarations in the block.
+- `type X:` declares a nominal struct whose fields are the declarations in the
+  block.
 
 The `:` form always parses a block. The inline form `type X: int x` is valid
 because it is a one-declaration block; `type X: int` is not valid. A struct
-block accepts ordinary declarations, but function declarations and nested type
-declarations are rejected. Declared names are registered in source order and
-may be used in later types only. See
-[SYN-TYPE-DECL](types.md#SYN-TYPE-DECL).
+block accepts field declarations only. A `mut` field, a function declaration,
+a nested `type` declaration, or any other non-field statement reports
+`ERR-errIllformedField`. A field may have a constant initializer; any other
+initializer reports `ERR-errNotCompileTimeValue`. Declared type names are
+registered in source order and may be used in later types only; a `type X:`
+body may refer to `X` itself behind a pointer, slice, or function type. See
+[SYN-TYPE-DECL](types.md#SYN-TYPE-DECL) and
+[SEM-TYPE-FIELDS](types.md#SEM-TYPE-FIELDS).
 
 ## Blocks
 
@@ -184,14 +190,14 @@ primary     = NUMBER
 multiplication, and `as` are left-associative. Unary operators bind tighter
 than binary operators, and `as` binds tighter than `*`, `/`, and `%` but
 looser than unary. The postfix chain also includes indexing `s[i]`, ranges
-`s[a..b]`, and field access `s.len`. A postfix call binds tighter than a unary
-operator, so `#p()` means `#(p())`, not `(#p)()`. Use `(#p)()` to call through
-a function pointer.
+`s[a..b]`, and field access `s.len` or `p.x`. A postfix call binds tighter
+than a unary operator, so `#p()` means `#(p())`, not `(#p)()`. Use `(#p)()`
+to call through a function pointer.
 
 `as` is parsed as a cast: `-x as int` is `(-x) as int`, `n * m as int` is
-`n * (m as int)`, and `x as int as bool` is `(x as int) as bool`. Casting is
-implemented only in the parser and AST; semantic analysis of `Cast` is not
-implemented yet.
+`n * (m as int)`, and `x as int as bool` is `(x as int) as bool`. Sema checks
+the cast with `canCast` and nimgen emits a Nim `cast`; see
+[SEM-TYPE-CASTS](types.md#SEM-TYPE-CASTS).
 
 `/` is integer division and is emitted as Nim `div`. `%` is the integer
 remainder and is emitted as Nim `mod`.

@@ -30,3 +30,13 @@ proc defineType*(self: TypeTracker, name: string, token: Token,
     return false
   self.entries[name] = TypeEntry(token: token, typ: typ)
   true
+
+proc replaceType*(self: TypeTracker, name: string, token: Token, typ: Type) =
+  ## Replaces an entry, typically a self-reference placeholder with the full
+  ## declaration once its body has been parsed.
+  self.entries[name] = TypeEntry(token: token, typ: typ)
+
+proc removeType*(self: TypeTracker, name: string) =
+  ## Removes an entry, typically a placeholder left behind by a failed
+  ## declaration, so later declarations can reuse the name.
+  self.entries.del(name)

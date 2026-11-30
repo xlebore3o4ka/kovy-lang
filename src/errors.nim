@@ -16,13 +16,13 @@ type
 
     errExpressionExpected, errStatementExpected
 
-    errDoesNotFit, errBinaryMismatch, errUnaryMismatch
+    errDoesNotFit, errInvalidCast, errBinaryMismatch, errUnaryMismatch
 
     errRedeclaration, errImmutableAssignment, errSliceAssignment
 
     errContextScope
 
-    errIllformedArgument, errVoidReturnValue
+    errIllformedArgument, errIllformedField, errVoidReturnValue
     errReturnValueExpected
 
     errNotCallable, errWrongArity, errArgMismatch
@@ -32,12 +32,13 @@ type
     errNotAllPathsReturn
     errUnreachableCode
 
-    errForwardOutsideGlobal, errFuncSignatureMismatch
+    errForwardOutsideGlobal, errTypeOutsideGlobal, errFuncSignatureMismatch
     errFuncRedefinition, errUnresolvedForward
     errOverloadByReturnType, errAmbiguousCall, errNoMatchingOverload
     errAmbiguousFunctionReference
     errEmptyFunctionBody
     errDefaultForbidden
+    errNotCompileTimeValue
 
     errAllocCount
     errAllocVoid
@@ -49,6 +50,7 @@ type
     errDerefNonPointer
     errAddrFromImmutable
     errNonConcreteType
+    errRecursiveType
 
     errReturnLocalPointer
     errStoreLocalPointer

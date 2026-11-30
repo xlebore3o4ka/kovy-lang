@@ -68,6 +68,19 @@ shadow outer names.
 | two locals in one scope | each other | `errRedeclaration` |
 | nested function | visible function | `errFuncRedefinition` |
 | nested function | visible variable or parameter | `errRedeclaration` |
+| value or function | type in the same scope | `errRedeclaration` |
+| type | value or function in the same scope | `errRedeclaration` |
+| nested value | outer type | allowed; the value shadows the spelling in value position |
+| duplicate type name | earlier successful type | `errRedeclaration` from the parser |
+
+Type names and value names share a namespace only within one scope. Sema
+checks the current scope's type table when it declares a value or function, so
+a same-scope collision is `ERR-errRedeclaration`. A nested value may reuse an
+outer type name; the parser still treats the name as a type in type position
+for the rest of the file. Type declarations themselves are global-only: a
+`type` inside a function, branch, or loop reports `ERR-errTypeOutsideGlobal`.
+The parser also enforces file-wide uniqueness of successfully declared type
+names, so a duplicate `type X` anywhere in the file is a parser diagnostic.
 
 ```kovy
 int value = 1

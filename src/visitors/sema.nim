@@ -19,6 +19,7 @@ type
   Scope = ref object
     depth: Natural
     symbolTable: Table[string, Sym]
+    typeTable: Table[string, Token]
     case isGlobal: bool
     of false: parent: Scope
     of true: discard
@@ -47,14 +48,20 @@ type
     forwardOrder: seq[Overload]
     nextOverloadId: int
 
+    # Full declarations of nominal types by name.  Struct fields may contain
+    # name-only placeholders for self-references; this table resolves them.
+    nominalTypes: Table[string, Type]
+
 proc registerBuiltins(self: Sema)
 
 proc newSema*(errors: ErrorContext, files: FileTracker = nil): Sema =
   result = Sema(errors: errors,
        files: files,
-       currentScope: Scope(isGlobal: true, symbolTable: initTable[string, Sym](), depth: 0),
+       currentScope: Scope(isGlobal: true, symbolTable: initTable[string, Sym](),
+         typeTable: initTable[string, Token](), depth: 0),
        overloadTable: initTable[string, seq[Overload]](),
-       nextOverloadId: 1)
+       nextOverloadId: 1,
+       nominalTypes: initTable[string, Type]())
   result.registerBuiltins()
 
 proc visit*(self: Sema, node: Expr): Type
@@ -84,8 +91,9 @@ proc registerBuiltins(self: Sema) =
 
 proc pushScope(self: Sema, scope: ContextScope) =
   let depth = self.currentScope.depth
-  self.currentScope = Scope(isGlobal: false, symbolTable: initTable[string, Sym](), 
-    parent: self.currentScope, depth: depth + 1)
+  self.currentScope = Scope(isGlobal: false, symbolTable: initTable[string, Sym](),
+    typeTable: initTable[string, Token](), parent: self.currentScope,
+    depth: depth + 1)
   self.contextScopeStack.add(scope)
 
 proc popScope(self: Sema) =
@@ -167,6 +175,11 @@ proc fits(self: Sema, typ: Type, expectedType: Type): bool =
     return self.fits(typ.args[0], expectedType)
   if expectedType.kind == typeMutable:
     return self.fits(typ, expectedType.args[0])
+  # Nominal types are distinct: they are compatible only with themselves.
+  # Neither the underlying type nor another nominal type is accepted
+  # implicitly; an explicit `as` cast is required.
+  if typ.kind == typeUser or expectedType.kind == typeUser:
+    return sameType(typ, expectedType)
   if typ.kind == typeFunc or expectedType.kind == typeFunc:
     return sameType(typ, expectedType)
   if typ.kind in {typePtr, typeSlice} or expectedType.kind in {typePtr, typeSlice}:
@@ -359,6 +372,99 @@ proc diagnosticTypeStr(typ: Type): string =
     "mut " & diagnosticTypeStr(typ.args[0])
   else:
     typ.toStr
+
+proc resolveNominal(self: Sema, typ: Type): Type =
+  ## Struct bodies may contain name-only placeholders for self-references.
+  ## Replace them with the full declaration when it is known.
+  if typ.kind == typeUser and typ.args.len == 0 and
+      self.nominalTypes.hasKey(typ.name):
+    return self.nominalTypes[typ.name]
+  typ
+
+proc containsByValue(typ: Type, name: string): bool =
+  ## True when a field of nominal type `name` would store the type in place,
+  ## making it infinitely sized.  Pointers, slices, and functions break the
+  ## cycle.
+  let t = if typ.kind == typeMutable: typ.args[0] else: typ
+  case t.kind
+  of typeUser:
+    if t.name == name:
+      return true
+    if t.args.len > 0:
+      return containsByValue(t.args[0], name)
+    return false
+  of typePtr, typeSlice, typeFunc:
+    return false
+  of typeStruct:
+    for field in t.fields:
+      if containsByValue(field.typ, name):
+        return true
+    return false
+  else:
+    return false
+
+proc canCast(self: Sema, sourceType, targetType: Type): bool =
+  ## Explicit casts may cross one nominal boundary at a time.  They never
+  ## insert an implicit conversion in either direction.
+  var source = sourceType
+  var target = targetType
+  if source.kind == typeMutable:
+    source = source.args[0]
+  if target.kind == typeMutable:
+    target = target.args[0]
+  source = self.resolveNominal(source)
+  target = self.resolveNominal(target)
+
+  if source.kind == typeError or target.kind == typeError:
+    return true
+  if source.kind == typeVoid or target.kind == typeVoid:
+    return false
+  if sameType(source, target):
+    return true
+
+  if target.kind == typeUser:
+    if target.args.len == 0:
+      return false
+    let underlying = target.args[0]
+    if source.kind in {typeNumberLit, typeBoolLit}:
+      return underlying.kind != typeUser and self.fits(source, underlying)
+    return sameType(source, underlying)
+
+  if source.kind == typeUser:
+    if source.args.len == 0:
+      return false
+    return sameType(source.args[0], target)
+
+  if source.kind in {typeNumberLit, typeBoolLit} or
+      target.kind in {typeNumberLit, typeBoolLit}:
+    return self.fits(source, target)
+
+  if source.kind == typePtr and target.kind == typePtr:
+    return true
+  if source.kind == typeSlice and target.kind == typeSlice:
+    return sameType(source.args[0], target.args[0])
+  if source.kind == typeFunc and target.kind == typeFunc:
+    return sameType(source, target)
+  return false
+
+proc isConstantExpr(node: Expr): bool =
+  if node == nil:
+    return false
+  case node.kind
+  of nkNumber, nkBool:
+    return true
+  of nkUnary:
+    let unary = Unary(node)
+    return unary.token.kind in {tkPlus, tkMinus, tkNot} and
+      isConstantExpr(unary.value)
+  of nkBinary:
+    let binary = Binary(node)
+    return binary.token.kind != tkEquals and
+      isConstantExpr(binary.lvalue) and isConstantExpr(binary.rvalue)
+  of nkCast:
+    return isConstantExpr(Cast(node).value)
+  else:
+    return false
 
 proc visit*(self: Sema, node: Number): Type =
   return newNumberLitType()
@@ -772,7 +878,16 @@ proc visit*(self: Sema, node: SliceExpr): Type =
   return newSliceType(baseType.args[0])
 
 proc visit*(self: Sema, node: Cast): Type =
-  raise newException(ValueError, "not implemented")
+  node.grantsWrite = false
+  let sourceType = self.visit(node.value)
+  self.handleErrorType(sourceType)
+
+  if not self.canCast(sourceType, node.typ):
+    self.newError(node, errInvalidCast, diagnosticTypeStr(sourceType),
+      diagnosticTypeStr(node.typ))
+    return newErrorType()
+
+  return node.typ
 
 proc visit*(self: Sema, node: Field): Type =
   node.grantsWrite = false
@@ -780,27 +895,53 @@ proc visit*(self: Sema, node: Field): Type =
   self.handleErrorType(targetType)
 
   var baseType = targetType
+  var targetWritable = false
   if baseType.kind == typeMutable:
+    targetWritable = true
     baseType = baseType.args[0]
+  baseType = self.resolveNominal(baseType)
 
-  # Fields are supported only for slices until structs exist.
-  if baseType.kind != typeSlice:
-    self.newError(node.field, errUnknownField,
-      diagnosticTypeStr(targetType), node.field.lexeme)
-    return newErrorType()
+  if baseType.kind == typeSlice:
+    case node.field.lexeme
+    of "data":
+      # The field itself is read-only, but it carries the target's write access
+      # so that `#(x.data + i) = v` works for a writable slice.
+      node.grantsWrite = node.target.grantsWrite
+      return newPtrType(baseType.args[0])
+    of "len":
+      return newIntType()
+    else:
+      self.newError(node.field, errUnknownField,
+        diagnosticTypeStr(targetType), node.field.lexeme)
+      return newErrorType()
 
-  case node.field.lexeme
-  of "data":
-    # The field itself is read-only, but it carries the target's write access
-    # so that `#(x.data + i) = v` works for a writable slice.
-    node.grantsWrite = node.target.grantsWrite
-    return newPtrType(baseType.args[0])
-  of "len":
-    return newIntType()
-  else:
-    self.newError(node.field, errUnknownField,
-      diagnosticTypeStr(targetType), node.field.lexeme)
-    return newErrorType()
+  # A nominal type is distinct: fields are available only on the struct that
+  # the type was declared with (`type X:`), not on the type wrapped by `=` and
+  # not on a slice wrapped by `=`.  An alias (`as`) is the target type itself,
+  # so it reaches this code with the target's own kind.
+  var structType = Type()
+  if baseType.kind == typeStruct:
+    structType = baseType
+  elif baseType.kind == typeUser and baseType.args.len > 0 and
+      baseType.args[0].kind == typeStruct:
+    structType = baseType.args[0]
+
+  if structType.kind == typeStruct:
+    for field in structType.fields:
+      if field.name == node.field.lexeme:
+        let fieldType = self.resolveNominal(field.typ)
+        if targetWritable:
+          # A mutable struct variable may replace any field value.  Slice
+          # fields keep their own write rule: replacing the slice handle is
+          # possible, but writing through it is not implied by struct
+          # mutability.
+          node.grantsWrite = fieldType.kind != typeSlice
+          return newMutableType(fieldType)
+        return fieldType
+
+  self.newError(node.field, errUnknownField,
+    diagnosticTypeStr(targetType), node.field.lexeme)
+  return newErrorType()
 
 proc visit*(self: Sema, node: Block): bool =
   var unreachableFounder: Stmt
@@ -844,7 +985,12 @@ proc visit*(self: Sema, node: Decl): bool =
         self.newError(entry.value, errDoesNotFit, typ.toStr, expectedType.toStr)
         successfulness = false
 
-    if self.symbolExistsInScope(entry.name):
+    if self.currentScope.typeTable.hasKey(entry.name):
+      let previous = self.currentScope.typeTable[entry.name]
+      self.newError(entry.token, errRedeclaration, entry.name,
+        previous.file, previous.line)
+      successfulness = false
+    elif self.symbolExistsInScope(entry.name):
       let sym = self.getSymbol(entry.name)
       if sym.builtinId != 0:
         # Built-in symbols have no real source location, so the ordinary
@@ -861,6 +1007,85 @@ proc visit*(self: Sema, node: Decl): bool =
     self.newSymbol(entry.token, symbolType)
 
   return successfulness
+
+proc visit*(self: Sema, node: TypeDecl): bool =
+  result = true
+  if node.typ.kind == typeError:
+    # The declaration did not parse; its diagnostics were already reported.
+    # Do not register the name so a later declaration may use it.
+    return true
+
+  let name = node.token.lexeme
+
+  if not self.currentScope.isGlobal:
+    self.newError(node.token, errTypeOutsideGlobal, name)
+    return false
+
+  # Type names and value/function names share a namespace inside one scope.
+  # Nested scopes may shadow an outer name.
+  if self.currentScope.symbolTable.hasKey(name):
+    let sym = self.currentScope.symbolTable[name]
+    if sym.builtinId != 0:
+      self.newError(node.token, errFuncRedefinition, name)
+    else:
+      self.newError(node.token, errRedeclaration, name,
+        sym.token.file, sym.token.line)
+    result = false
+
+  if not self.currentScope.typeTable.hasKey(name):
+    self.currentScope.typeTable[name] = node.token
+
+  # Remember the full declaration so self-reference placeholders in fields can
+  # be resolved later.  An alias (`as`) does not declare a new nominal type.
+  if node.typ.kind == typeUser and node.operator.kind != tkAs:
+    self.nominalTypes[name] = node.typ
+
+  if node.body == nil:
+    return result
+
+  var seen = initTable[string, Token]()
+  for stmt in node.body.stmts:
+    if stmt.kind != nkDecl:
+      # The parser rejects non-field statements in a struct body; do not add
+      # a duplicate diagnostic if one ever reaches sema.
+      continue
+
+    let decl = Decl(stmt)
+    if decl.mut:
+      for entry in decl.declEntries:
+        self.newError(entry.token, errIllformedField, entry.name)
+      result = false
+
+    for entry in decl.declEntries:
+      if entry.name in seen:
+        let previous = seen[entry.name]
+        self.newError(entry.token, errRedeclaration, entry.name,
+          previous.file, previous.line)
+        result = false
+      else:
+        seen[entry.name] = entry.token
+
+      if decl.typ.kind == typeVoid:
+        self.newError(entry.token, errNonConcreteType, decl.typ.toStr)
+        result = false
+        continue
+
+      if containsByValue(decl.typ, name):
+        self.newError(entry.token, errRecursiveType, name)
+        result = false
+        continue
+
+      if entry.value != nil:
+        if not isConstantExpr(entry.value):
+          self.newError(entry.token, errNotCompileTimeValue, entry.name)
+          result = false
+          continue
+
+        let valueType = self.visitExpected(entry.value, decl.typ)
+        if valueType.kind != typeError and not self.fits(valueType, decl.typ):
+          self.newError(entry.value, errDoesNotFit, valueType.toStr,
+            decl.typ.toStr)
+          result = false
 
 proc visit*(self: Sema, node: Branch): bool =
   let condType = self.visit(node.cond)
@@ -1011,6 +1236,11 @@ proc visit*(self: Sema, node: FuncDecl): bool =
   let name = node.token.lexeme
 
   result = true
+
+  if self.currentScope.typeTable.hasKey(name):
+    let previous = self.currentScope.typeTable[name]
+    self.newError(node, errRedeclaration, name, previous.file, previous.line)
+    return false
 
   if node.body == nil and not self.currentScope.isGlobal:
     self.newError(node, errForwardOutsideGlobal, name)
@@ -1209,6 +1439,7 @@ proc visit*(self: Sema, node: Stmt): bool =
   of nkBlock:    result = self.visit(Block(node))
   of nkExprStmt: result = self.visit(ExprStmt(node))
   of nkDecl:     result = self.visit(Decl(node))
+  of nkTypeDecl: result = self.visit(TypeDecl(node))
   of nkBranch:   result = self.visit(Branch(node))
   of nkWhile:    result = self.visit(While(node))
   of nkBreak:    result = self.visit(Break(node))

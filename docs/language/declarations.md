@@ -4,8 +4,9 @@
 <!-- status: current -->
 
 <a id="KOVY-DECLARATIONS"></a>
-A declaration introduces one or more names with one declared type. Declarations
-may appear at global scope, in function bodies, and in branch/loop blocks.
+A declaration introduces one or more value names with one declared type. Value
+declarations may appear at global scope, in function bodies, and in branch/loop
+blocks.
 
 ## Syntax
 
@@ -68,6 +69,9 @@ grouping rules; see [functions](functions.md#SYN-FUNC-PARAMS).
 - Global names are visible in function bodies.
 - A function name and a non-function name cannot occupy the same global name;
   function-vs-variable collisions use sema redeclaration/redefinition paths.
+- A type name and a value or function name cannot occupy the same scope. The
+  collision reports `ERR-errRedeclaration`. A nested value may shadow an outer
+  type name.
 - A declaration is visible only after its own entry has been visited. In a
   grouped declaration this follows source order.
 - The initializer is checked against the declared type with `fits`.
@@ -84,8 +88,11 @@ the same error kind.
 ### Initialization
 
 - An initialized immutable declaration is emitted as Nim `let`.
-- A mutable declaration, or any uninitialized declaration, is emitted as Nim
-  `var`.
+- A mutable declaration, or an uninitialized declaration without a struct
+  default, is emitted as Nim `var`.
+- An uninitialized immutable declaration of a struct type with field defaults
+  is emitted as `let` with a generated object constructor. See
+  [SEM-TYPE-FIELD-DEFAULTS](types.md#SEM-TYPE-FIELD-DEFAULTS).
 - Nim `var` initializes its storage; this is why an uninitialized Kovy `int`
   reads as zero in generated programs.
 - Kovy sema still treats an uninitialized non-`mut` symbol as immutable: it

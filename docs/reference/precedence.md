@@ -58,8 +58,9 @@ assignment level.
   `(alloc int) + 1` because the short allocation form ends at the type.
 - `*` is both multiplicative and a type suffix. The parser only reads it as a
   pointer constructor inside `parseType`, never in an expression.
-- `as` is a parser-level cast operator. Cast semantic analysis is not
-  implemented.
+- `as` is a cast operator at precedence 7. Sema checks it with `canCast` and
+  reports `ERR-errInvalidCast` for unsafe pairs; see
+  [SEM-TYPE-CASTS](../language/types.md#SEM-TYPE-CASTS).
 
 <a id="REF-PRECEDENCE-EXAMPLES"></a>
 ## Examples

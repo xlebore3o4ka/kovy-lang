@@ -39,9 +39,10 @@ Decision order:
 1. If either side is `typeError`, return true.
 2. If `actual` is `typeMutable`, recurse with its inner type.
 3. If `expected` is `typeMutable`, recurse with its inner type.
-4. If either side is `typeFunc`, `typePtr`, or `typeSlice`, return
+4. If either side is `typeUser`, return `sameType(actual, expected)`.
+5. If either side is `typeFunc`, `typePtr`, or `typeSlice`, return
    `sameType(actual, expected)`.
-5. Otherwise, look up `actual.kind` in the fit set.
+6. Otherwise, look up `actual.kind` in the fit set.
 
 | Actual kind | Fits into |
 |---|---|
@@ -53,8 +54,8 @@ Decision order:
 | `typePtr` | identical pointer type only |
 | `typeSlice` | identical slice type only |
 | `typeFunc` | identical function type only |
-| `typeUser` | nothing through the table |
-| `typeStruct` | nothing through the table |
+| `typeUser` | the identical nominal type only |
+| `typeStruct` | identical anonymous struct only (not reachable from source) |
 | `typeError` | everything (both directions) |
 
 <a id="REF-TYPE-COMPAT-FITS-MATRIX"></a>
@@ -130,20 +131,46 @@ overloads can tie and produce `ERR-errAmbiguousCall`.
 - for other kinds: names must match, and arguments must match recursively;
 - a mutable type is **not** equal to its inner type.
 
-A `typeUser` is nominal: its name and the type in `args[0]` must both match, so
-`type X = int` never equals `int`. An alias (`type X as T`) is erased by the
-parser and compares as `T`, so `X` and `T` are equal. Because `fits` has no
-`typeUser` or `typeStruct` entry, a nominal type does not fit anything through
-the fit table, including an identical nominal type; declaration and assignment
-checks use `fits`, so `type X = int` followed by `X a` then `X b = a` reports
-`ERR-errDoesNotFit`. `conversionCost` still returns `0` for an exactly equal
-nominal type because it checks `sameType` first, so call-site overload ranking
-can accept one.
+A `typeUser` is nominal and its name alone is the identity: `type X = int`
+never equals `int`, and two different declared names never equal each other
+even when their underlying types match. A name-only self-reference placeholder
+equals the full declaration of the same name, which is what lets `User*` appear
+inside `type User:`. The underlying type in `args[0]` is used for
+representation and explicit casts, not for `sameType`.
+
+An alias (`type X as T`) is erased by the parser and compares as `T`, so `X`
+and `T` are equal. A nominal type fits itself because `fits` calls `sameType`
+for `typeUser`; it does not fit its underlying type, so `type X = int` followed
+by `X a` then `int n = a` reports `ERR-errDoesNotFit`. An explicit
+`a as int` is required. `conversionCost` returns `0` for the same nominal type
+because it checks `sameType` first.
 
 There is no variance, no subtyping, and no implicit conversion among pointers
 and slices. `int*` and `void*` are different types, `int[]` and `int*` are
 different types, and `int(int)` and `int(mut int)` are different function
-types. Convert explicitly with `s.data` or `p[a..b]`.
+types. Convert explicitly with `s.data`, `p[a..b]`, or an `as` cast.
+
+<a id="REF-TYPE-COMPAT-CASTS"></a>
+## Explicit casts
+
+`canCast(source, target)` strips one mutable wrapper, resolves a nominal
+self-reference placeholder, and accepts:
+
+- either side `typeError`;
+- `sameType(source, target)`, including aliases;
+- `source` to nominal `X` when `source` is a literal that fits `X`'s underlying
+  type, or when `source` equals that underlying type;
+- nominal `X` to a target equal to `X`'s underlying type;
+- a literal to a concrete type accepted by `fits`;
+- pointer to pointer, with any pointee types;
+- slice to slice with identical element types;
+- function to function with identical signatures.
+
+It rejects `void` in either direction, nominal targets with a nominal
+underlying type (two boundaries), unrelated concrete types, slices with
+different element types, and all other combinations. A rejected cast reports
+`ERR-errInvalidCast` and produces `typeError`. The cast never inserts an
+implicit fitting rule; it changes the static type only.
 
 <a id="REF-TYPE-COMPAT-LITERALS"></a>
 ## Literal typing

@@ -84,7 +84,10 @@ Statements:
 |---|---|
 | initialized immutable declaration | `let name: T = value` |
 | mutable or uninitialized declaration | `var name: T[ = value]` |
+| uninitialized immutable struct with defaults | `let name: T = T(field: default, ...)` |
 | multiple declarations in one group | separated by `; ` |
+| `type X = T` / `type X as T` | `type X = T` |
+| `type X:` | `type X = object` with indented fields |
 | assignment expression statement | `lhs = rhs` (no parentheses or `discard`) |
 | non-void expression statement | `discard expr` |
 | void call statement | call without `discard` |
@@ -98,8 +101,9 @@ the `proc` signature, which is a Nim forward declaration. A block normally
 emits `:`; nested blocks use indentation.
 
 `visit(Block)` appends `;` after simple statements and a newline after
-`Branch`, `While`, and `FuncDecl`. This produces valid Nim for well-formed
-ASTs but is not a pretty-printer; exact whitespace is an implementation detail.
+`Branch`, `While`, `FuncDecl`, and `TypeDecl`. This produces valid Nim for
+well-formed ASTs but is not a pretty-printer; exact whitespace is an
+implementation detail.
 
 ## Calls and assignment
 
@@ -157,9 +161,76 @@ parentheses and returned value: it emits `lhs = rhs`.
 | `func*` | `ptr (proc (...): ...)` |
 | `R(A, B)` function type | `proc (a0: A, a1: B): R` |
 | mutable function argument | `aN: var A` |
+| `typeUser` | `normSym(declared name)` |
+| `typeStruct` field | encoded field name and mapped field type |
 
 Function types use synthetic parameter names `a0`, `a1`, and so on. They are
 closures in Nim; the Kovy type has no environment type.
+
+<a id="INT-NIMGEN-TYPEDECL"></a>
+### Type declarations
+
+`visit(TypeDecl)` emits PascalCase-encoded names through the same `normSym`
+path as values. The compiler's nominal distinctions are already enforced by
+sema, so generated Nim does not need a `distinct` type:
+
+| Kovy | Nim |
+|---|---|
+| `type UserID = int` | `type zcuserzcizcd = int` |
+| `type Flag as bool` | `type zcflag = bool` |
+| `type Point:` with fields | `type zcpoint = object` plus indented fields |
+
+For `=`, nimgen unwraps `typeUser` to its underlying type and emits an alias.
+For `as`, the parsed type is already the target. For `:`, nimgen reads the
+anonymous `typeStruct` and emits one Nim field per `StructField`; a
+self-reference is a `ptr` to the same encoded name, for example:
+
+```nim
+type zcuser = object
+  next: ptr zcuser
+  value: int
+```
+
+Field names use `normSym`, so `my_value` becomes `myzuvalue` both in the object
+declaration and at every `nkField` access.
+
+Type declarations are global-only, so nimgen emits each `TypeDecl` at its
+statement position. A declaration that failed to parse carries `typeError` and
+emits nothing; the program is rejected before code generation anyway when any
+diagnostic is present.
+
+<a id="INT-NIMGEN-DEFAULTS"></a>
+### Field defaults
+
+Nim object types cannot carry per-field defaults. Nimgen therefore records the
+constant initializers from each `type X:` body in `typeDefaults`, keyed by the
+source type name. When `visit(Decl)` sees an entry with no initializer, it asks
+`defaultCtor` for a constructor:
+
+```nim
+var settings: zcsettings = zcsettings(retries: 3)
+```
+
+`defaultCtor` walks the nominal struct's fields. An explicit constant is
+emitted with the ordinary expression visitor. A by-value field whose own
+struct type has defaults is initialized recursively, so nested defaults are
+preserved. Fields without a default are omitted and keep Nim's zero value.
+There is no constructor when no field, directly or recursively, has a default.
+
+<a id="INT-NIMGEN-CASTS"></a>
+### Casts
+
+`visit(Cast)` checks whether the operand's resolved type is already the target
+type. If so, it emits the operand unchanged; otherwise it emits:
+
+```nim
+cast[<target type>](<value>)
+```
+
+The identity case covers aliases and repeated casts to the same type, and
+avoids an unnecessary cast of closure values. A real nominal boundary, pointer
+reinterpretation, or slice/function conversion uses Nim `cast`. Sema has
+already rejected unsafe source-level casts with `errInvalidCast`.
 
 ## Memory
 
@@ -210,9 +281,11 @@ Indexing emits the pointer returned by `kovyIndex` and immediately dereferences
 it with Nim `[]`. That dereference is an lvalue, so assignments such as
 `s[1] = 2` emit `kovyIndex(s, 1)[] = 2`.
 
-Ranges choose the slice or pointer overload by the target's Nim type. Fields
-are plain Nim field selections on `KovySlice[T]`. `data` and `len` are not
-assigned because sema rejects those assignments.
+Ranges choose the slice or pointer overload by the target's Nim type. A field
+emits `(target).field` with the encoded field name; for a slice this selects
+the `data`/`len` members of `KovySlice[T]`, and for a struct it selects the
+generated Nim object field. `data` and `len` are not assigned because sema
+rejects those assignments.
 
 ## Non-concrete types
 
@@ -264,3 +337,4 @@ underscores, matching Nim identifier rules.
 - `src/builtins.nim`: built-in registry used for resolved names
 - `tests/tFunc.nim`, `tests/tPtr.nim`: generated-source assertions
 - `tests/tBuiltins.nim`: built-in lowering and first-class references
+- `tests/tNimgen.nim`: type declarations, casts, field encoding, and defaults

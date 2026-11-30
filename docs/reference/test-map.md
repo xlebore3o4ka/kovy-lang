@@ -114,6 +114,14 @@ nimble test --hints:off --warnings:off
 | a helper returning a frame-derived offset cannot launder it | `ERR-errReturnLocalPointer` (`TRG-errReturnLocalPointer-launder-helper`) |
 | stashing a frame-derived offset in a global is rejected | `ERR-errStoreLocalPointer` (`TRG-errStoreLocalPointer-offset`) |
 | pointer difference of caller pointers is accepted | `SEM-PTR-LIFETIME` near miss |
+| a cast preserves the provenance of a local slice | `SEM-TYPE-CASTS`, `SEM-PTR-LIFETIME` |
+| returning a local nominal slice is rejected | `ERR-errReturnLocalPointer`, `SEM-TYPE-CASTS` |
+| a struct with only scalar fields is not a reference | `SEM-TYPE-FIELDS`, `SEM-PTR-LIFETIME` |
+| returning a slice stored in a local struct is rejected | `ERR-errReturnLocalPointer`, `SEM-TYPE-FIELDS` |
+| storing a local slice into a global struct field is rejected | `ERR-errStoreLocalPointer`, `SEM-TYPE-FIELDS` |
+| a pointer field from a caller is accepted | `SEM-TYPE-FIELDS`, `SEM-PTR-LIFETIME` near miss |
+| a self-pointer parameter can be stored and returned | `SEM-TYPE-RECURSIVE`, `SEM-PTR-LIFETIME` |
+| an allocated self-pointer cannot escape | `ERR-errReturnLocalPointer`, `SEM-TYPE-RECURSIVE` |
 
 <a id="REF-TEST-MAP-PTR"></a>
 ## `tests/tPtr.nim`
@@ -194,6 +202,43 @@ nimble test --hints:off --warnings:off
 | prefers the closest visible name | `ERR-errUnknownSymbol`, `SEM-SCOPE-VISIBILITY` |
 | suggests function names | `ERR-errUnknownSymbol`, `SEM-SCOPE-FUNCTIONS` |
 | does not suggest a distant name | `ERR-errUnknownSymbol` |
+| a nominal type is distinct from its underlying type | `SEM-TYPE-DECL`, `SEM-TYPE-FITS` |
+| an explicit cast converts to and from a nominal type | `SEM-TYPE-CASTS`, `ERR-errInvalidCast` |
+| a nested nominal type needs one cast per boundary | `SEM-TYPE-CASTS` |
+| an alias is the target type | `SEM-TYPE-DECL`, `SEM-TYPE-FITS` |
+| a nominal slice does not inherit slice members | `SEM-TYPE-DECL`, `ERR-errUnknownField` |
+| a nominal slice needs an explicit cast before indexing | `SEM-TYPE-CASTS` |
+| a type and a value cannot share a scope | `ERR-errRedeclaration` (`TRG-errRedeclaration-type-after-value`) |
+| a type and a function cannot share a scope | `ERR-errRedeclaration` (`TRG-errRedeclaration-function-after-type`) |
+| a nested scope may shadow a type name | `ERR-errRedeclaration` near miss |
+| a type declaration is rejected outside global scope | `ERR-errTypeOutsideGlobal` (`TRG-errTypeOutsideGlobal-function-body`) |
+| fields are read through a nominal struct | `SEM-TYPE-FIELDS` |
+| fields may be replaced through a mutable struct variable | `SEM-TYPE-FIELDS`, `SEM-MUT-WRITE` |
+| fields are read-only through an immutable struct variable | `SEM-TYPE-FIELDS`, `ERR-errImmutableAssignment` |
+| unknown fields are rejected | `ERR-errUnknownField` (`TRG-errUnknownField-struct`) |
+| a nominal struct does not inherit fields | `SEM-TYPE-DECL`, `ERR-errUnknownField` |
+| an alias exposes the target struct's fields | `SEM-TYPE-FIELDS` |
+| duplicate fields are rejected | `ERR-errRedeclaration` |
+| mut on a field is rejected | `ERR-errIllformedField` |
+| functions and nested types are rejected in a struct body | `ERR-errIllformedField` |
+| slice fields can be replaced but not written through | `SEM-TYPE-FIELDS`, `ERR-errImmutableAssignment` |
+| a constant initializer is accepted | `SEM-TYPE-FIELDS`, `SEM-TYPE-FIELD-DEFAULTS` |
+| a non-constant initializer is rejected | `ERR-errNotCompileTimeValue` |
+| an initializer must fit the field type | `ERR-errDoesNotFit` |
+| an initializer is type-checked as an expression | `SEM-TYPE-FIELDS` |
+| pointers may be cast to other pointer types | `SEM-TYPE-CASTS` |
+| slices may be cast when the element type matches | `SEM-TYPE-CASTS` |
+| an unsafe primitive cast is rejected | `ERR-errInvalidCast` |
+| slices with different element types cannot be cast | `ERR-errInvalidCast` |
+| a nominal pointer does not inherit dereference | `SEM-TYPE-DECL`, `SEM-TYPE-CASTS` |
+| an alias pointer keeps dereference | `SEM-TYPE-DECL` |
+| a void field is rejected | `ERR-errNonConcreteType` |
+| a self-reference through a pointer is accepted | `SEM-TYPE-RECURSIVE` |
+| a pointer self-reference is reachable through a dereference | `SEM-TYPE-RECURSIVE`, `SEM-TYPE-FIELDS` |
+| a self-reference through a slice is accepted | `SEM-TYPE-RECURSIVE` |
+| a by-value self-reference is rejected | `ERR-errRecursiveType` (`TRG-errRecursiveType-direct`) |
+| a failed declaration does not reserve its name | `ERR-errTypeSyntax` |
+| a recursive pointer type starts a parameter group | `SEM-FUNC-PARAMS`, `SEM-TYPE-RECURSIVE` |
 
 <a id="REF-TEST-MAP-SLICES"></a>
 ## `tests/tSlice.nim`
@@ -271,6 +316,29 @@ nimble test --hints:off --warnings:off
 | function type without parameters | `SYN-TYPE-SYNTAX`, `SEM-TYPE-FUNC` |
 | function type with mutable and immutable parameters | `SYN-TYPE-SYNTAX`, `SYN-MUT` |
 | nested function types | `SYN-TYPE-SYNTAX`, `SEM-TYPE-FUNC` |
+| a placeholder equals its full declaration | `SEM-TYPE-USER`, `SEM-TYPE-RECURSIVE` |
+| different nominal names stay distinct | `SEM-TYPE-USER`, `SEM-TYPE-SAME` |
+
+<a id="REF-TEST-MAP-NIMGEN"></a>
+## `tests/tNimgen.nim`
+
+| Test | Covers |
+|---|---|
+| a nominal struct becomes a Nim object | `INT-NIMGEN-TYPEDECL` |
+| a nominal scalar becomes an alias | `INT-NIMGEN-TYPEDECL`, `INT-NIMGEN-CASTS` |
+| an as alias becomes an alias of the target | `INT-NIMGEN-TYPEDECL` |
+| a recursive pointer field becomes ptr Self | `INT-NIMGEN-TYPEDECL` |
+| field names are encoded consistently | `INT-NIMGEN-TYPEDECL`, `INT-NIMGEN-NAMES` |
+| a nominal boundary emits cast | `INT-NIMGEN-CASTS` |
+| a cast back to the underlying type emits cast | `INT-NIMGEN-CASTS` |
+| an alias cast is an identity | `INT-NIMGEN-CASTS` |
+| a cast to the same nominal type is an identity | `INT-NIMGEN-CASTS` |
+| a pointer cast emits the target pointer type | `INT-NIMGEN-CASTS` |
+| constant defaults initialize an uninitialized struct | `INT-NIMGEN-DEFAULTS` |
+| a source initializer is not replaced by defaults | `INT-NIMGEN-DEFAULTS` |
+| nested struct defaults are applied recursively | `INT-NIMGEN-DEFAULTS` |
+| a struct without defaults stays zero-initialized | `INT-NIMGEN-DEFAULTS` |
+| defaults may contain casts | `INT-NIMGEN-DEFAULTS`, `INT-NIMGEN-CASTS` |
 
 <a id="REF-TEST-MAP-COVERAGE"></a>
 ## What the tests do not cover
@@ -284,10 +352,6 @@ the docs checker rather than through a unit test:
 - forward/signature/redefinition combinations
 - `void*` reaching `ERR-errNonConcreteType`
 - unreachable-code ranges in nested blocks
-- `type` declarations: nominal types, aliases, struct-shaped types, duplicate
-  type names, and struct-body restrictions
-- `as` cast parsing and the parser-only status of `Cast` (sema raises
-  `ValueError("not implemented")`)
 - every `TRG-*` variant on every error page
 
 See the [error index](error-index.md#REF-ERROR-INDEX) and

@@ -298,31 +298,52 @@ proc substitute*(v: Value, callee: FuncId, args: seq[Value],
 proc unwrapMutable*(typ: Type): Type =
   if typ.kind == typeMutable: typ.args[0] else: typ
 
+proc unwrapNominal*(typ: Type): Type =
+  ## Removes mutable and nominal wrappers for representation questions.  This
+  ## is not a type conversion: sema still keeps nominal types distinct.
+  result = unwrapMutable(typ)
+  while result.kind == typeUser and result.args.len > 0:
+    result = unwrapMutable(result.args[0])
+
 proc isPointerType*(typ: Type): bool =
-  unwrapMutable(typ).kind == typePtr
+  unwrapNominal(typ).kind == typePtr
 
 proc isSliceType*(typ: Type): bool =
-  unwrapMutable(typ).kind == typeSlice
+  unwrapNominal(typ).kind == typeSlice
 
 proc isFuncType*(typ: Type): bool =
-  unwrapMutable(typ).kind == typeFunc
+  unwrapNominal(typ).kind == typeFunc
 
 proc isReferenceType*(typ: Type): bool =
-  let t = unwrapMutable(typ)
-  t.kind == typePtr or t.kind == typeSlice or t.kind == typeFunc
+  let t = unwrapNominal(typ)
+  case t.kind
+  of typePtr, typeSlice, typeFunc:
+    return true
+  of typeStruct:
+    for field in t.fields:
+      if isReferenceType(field.typ):
+        return true
+    return false
+  of typeUser:
+    # A name-only self-reference placeholder could not be resolved here.  Be
+    # conservative: it represents a recursive type, which can only be stored
+    # behind indirection in a well-formed program.
+    return true
+  else:
+    return false
 
 proc isMutableType*(typ: Type): bool =
   typ.kind == typeMutable
 
 proc pointee*(typ: Type): Type =
-  let t = unwrapMutable(typ)
+  let t = unwrapNominal(typ)
   if t.kind == typePtr:
     return t.args[0]
   Type()
 
 proc elementType*(typ: Type): Type =
   ## Pointee of a pointer or element type of a slice.
-  let t = unwrapMutable(typ)
+  let t = unwrapNominal(typ)
   if t.kind in {typePtr, typeSlice}:
     return t.args[0]
   Type()
@@ -647,6 +668,8 @@ proc assignExprCells(self: LifetimeAnalyzer, expr: Expr, funcId: FuncId) =
     self.assignExprCells(slice.finish, funcId)
   of nkField:
     self.assignExprCells(Field(expr).target, funcId)
+  of nkCast:
+    self.assignExprCells(Cast(expr).value, funcId)
   else:
     discard
 
@@ -780,6 +803,8 @@ proc buildGlobalEnv(self: LifetimeAnalyzer): Env =
         result.cells[target] = emptyValue()
     elif isFuncType(info.typ):
       result.cells[info.loc] = funcsUnknownValue()
+    elif isReferenceType(info.typ):
+      result.cells[info.loc] = unknownValue()
     else:
       result.cells[info.loc] = emptyValue()
 
@@ -793,6 +818,10 @@ proc setupParams(self: LifetimeAnalyzer, env: Env, decl: FuncDecl,
       if isFuncType(typ):
         env.cells[loc] = funcParamValue(id, index)
       elif isPointerType(typ) or isSliceType(typ):
+        env.cells[loc] = callerValue(id, index)
+      elif isReferenceType(typ):
+        # A by-value struct that contains a reference points at caller-owned
+        # memory too.
         env.cells[loc] = callerValue(id, index)
       else:
         env.cells[loc] = emptyValue()
@@ -923,8 +952,10 @@ proc lvalueCells(self: LifetimeAnalyzer, env: Env, expr: Expr): Value =
     # Writing through an index writes into the target's storage.
     return self.taint(env, Index(expr).target)
   of nkField:
-    # `x.data` is not assignable; the pointer it yields is used via `#`.
-    unknownValue()
+    # Assigning a struct field changes the storage of the struct value.
+    # Slice fields are not assignable through a read-only target, and sema
+    # rejects writes through `data`/`len`.
+    self.lvalueCells(env, Field(expr).target)
   else:
     unknownValue()
 
@@ -1034,13 +1065,15 @@ proc taint(self: LifetimeAnalyzer, env: Env, expr: Expr): Value =
     self.taint(env, slice.target)
   of nkField:
     let field = Field(expr)
-    case field.field.lexeme
-    of "data":
+    if expr.resolvedTypeSet and isReferenceType(expr.resolvedType):
+      # A reference field (including a struct field and slice `.data`) carries
+      # the provenance stored in the struct/slice itself.
       self.taint(env, field.target)
-    of "len":
-      emptyValue()
     else:
       emptyValue()
+  of nkCast:
+    # An explicit cast changes the type, not the provenance of the value.
+    self.taint(env, Cast(expr).value)
   of nkCall:
     self.callEffects(env, Call(expr))
   else:
@@ -1119,7 +1152,10 @@ proc analyzeDecl(self: LifetimeAnalyzer, decl: Decl, env: Env) =
       let value = self.taint(env, entry.value)
       self.storeIntoCell(env, loc, value, entry.value)
     else:
-      env.cells[loc] = emptyValue()
+      # An uninitialized reference (including a struct that contains one) has
+      # unknown provenance.  Treating it as empty would let it escape.
+      env.cells[loc] =
+        if isReferenceType(typ): unknownValue() else: emptyValue()
 
 proc analyzeReturn(self: LifetimeAnalyzer, node: Return, env: Env) =
   if node.value == nil:

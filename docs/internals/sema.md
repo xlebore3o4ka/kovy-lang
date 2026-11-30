@@ -23,11 +23,15 @@ never raises for ordinary source errors.
 | `overloadTable` | global overloads by name, seeded with built-ins |
 | `forwardOrder` | forwards in declaration order for `finalize` |
 | `nextOverloadId` | generated global function id counter, starts at 1 |
+| `nominalTypes` | completed declaration for each nominal or struct type name |
+| `currentScope.typeTable` | type names declared in the current lexical scope |
 
 A `Sym` stores its token, `symbolType`, `scopeDepth`, and `builtinId`. An
 `Overload` stores its signature, declaration, definition state, `overloadId`,
-and `builtinId`. A `Scope` stores a depth, a symbol table, and either a parent
-or the global flag.
+and `builtinId`. A `Scope` stores a depth, a symbol table, a type table, and
+either a parent or the global flag. The type table lets declarations and
+functions reject a value/type collision in the same scope; the parser still
+owns the file-scoped uniqueness of type names.
 
 `newSema` calls `registerBuiltins`, which turns each entry of the registry in
 `src/builtins.nim` into a synthetic bodyless `FuncDecl`, a global `Overload`,
@@ -64,7 +68,7 @@ entry of `symbolScopeStack[name]`.
 2. Iterates `declEntries` in source order.
 3. Visits each initializer with the declared type as expected type.
 4. Checks `fits(actual, declared)`.
-5. Checks the name against the current scope only.
+5. Checks the name against the current scope only, including its `typeTable`.
 6. Inserts the symbol even after an initializer or duplicate error.
 7. Returns whether all entries succeeded.
 
@@ -74,6 +78,38 @@ Duplicate checks use the earlier symbol's token for the "last declared"
 addinfo. The new symbol replaces the old table entry in a duplicate situation,
 but the scope stack still receives another push for the name; pop removes only
 the new one, leaving the old entry.
+
+<a id="INT-SEMA-TYPEDECL"></a>
+### Type declarations
+
+`visit(TypeDecl)`:
+
+1. Returns true immediately for an error-typed declaration; the parser has
+   already reported the cause.
+2. Rejects a declaration outside global scope with `errTypeOutsideGlobal` and
+   returns false immediately. No name or type is registered.
+3. Checks the name against `currentScope.symbolTable`. A value or function with
+   the same spelling is `errRedeclaration` (or `errFuncRedefinition` for a
+   built-in collision).
+4. Adds the name to `currentScope.typeTable` if this scope does not have it.
+5. Stores the completed `typeUser` in `nominalTypes` for `=` and `:` forms. An
+   `as` alias is not nominal and is not stored there.
+6. For a `:` body, checks each field declaration:
+   - `mut` fields report `errIllformedField`;
+   - duplicate names report `errRedeclaration`;
+   - `void` fields report `errNonConcreteType`;
+   - a by-value self-reference reports `errRecursiveType`;
+   - an initializer must pass `isConstantExpr`, otherwise
+     `errNotCompileTimeValue`;
+   - a constant initializer is visited with the field type as expected and
+     checked with `fits`, producing `errInvalidCast` or `errDoesNotFit` when
+     appropriate.
+
+The parser rejects malformed struct statements before sema, so the `mut` check
+here is defensive. A declaration with any field error returns false; the block
+continues with later statements. `resolveNominal` replaces a name-only
+self-reference placeholder with its entry in `nominalTypes` when a field is
+used later.
 
 ## Expression visiting
 
@@ -95,7 +131,8 @@ the new one, leaving the old entry.
 | `ArrayLit` | slice of inferred/explicit element type |
 | `Index` | slice element; `mut` element when the target grants writes |
 | `SliceExpr` | slice of the target's element type |
-| `Field` | `data` -> `T*`, `len` -> `int` for slices |
+| `Field` | slice `data`/`len`, or a declared struct field |
+| `Cast` | target type after `canCast`; `typeError` when rejected |
 
 `Node.grantsWrite` is reset to false at the start of binary, unary, alloc,
 array-literal, index, range, and field visits. It is not a general
@@ -227,12 +264,28 @@ rather than selected by a parameter type.
 `visit(Field)`:
 
 1. Visits the target and strips one mutable wrapper.
-2. Fields are supported only for slices; other targets and unknown slice
-   fields emit `errUnknownField`.
-3. `data` returns `ptr T` and copies the target's `grantsWrite`.
-4. `len` returns `int` and never grants writes.
-5. Neither field is a mutable lvalue, so `s.data = p` and `s.len = n` are
-   `errImmutableAssignment`.
+2. A slice target exposes `data` -> `ptr T` and `len` -> `int`. `data` copies
+   the target's `grantsWrite`; `len` never grants writes. Neither is a mutable
+   lvalue, so `s.data = p` and `s.len = n` are `errImmutableAssignment`.
+3. A nominal type resolves through `resolveNominal`. Only a type whose
+   underlying type is a `typeStruct` has fields; a nominal `=` wrapper over a
+   non-struct type, an alias to a non-struct, and an unknown name all emit
+   `errUnknownField`.
+4. A matching field returns its type. On a mutable struct target the result is
+   `mut fieldType`, so the field can be replaced; a slice field does not grant
+   writes through the slice itself.
+5. A type name is not implicitly dereferenced: `p.x` for `Point* p` reports
+   `errUnknownField`. Write `(#p).x` instead.
+
+`visit(Cast)`:
+
+1. Visits the operand and returns immediately on `typeError`.
+2. Calls `canCast(source, target)`. On failure it emits `errInvalidCast` with
+   both diagnostic type strings and returns `typeError`.
+3. On success returns the target type unchanged. `canCast` strips mutable
+   wrappers, resolves nominal placeholders, and accepts at most one nominal
+   boundary, plus the pointer, slice, and function cases documented in
+   [SEM-TYPE-CASTS](../language/types.md#SEM-TYPE-CASTS).
 
 ## Statements and control flow
 

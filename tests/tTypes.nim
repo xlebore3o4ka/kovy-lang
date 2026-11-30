@@ -105,3 +105,16 @@ suite "function type syntax":
     check typ.funcArgTypes[1].kind == typeMutable
     check typ.funcArgTypes[1].args[0].toStr == "void()"
     check typ.toStr == "int(int(bool), mut void())"
+suite "nominal type placeholders":
+  test "a placeholder equals its full declaration":
+    let placeholder = newUserPlaceholderType("User")
+    let full = newUserType("User", newStructType(newSeq[StructField]()))
+    check sameType(placeholder, full)
+    check sameType(full, placeholder)
+    check hash(placeholder) == hash(full)
+
+  test "different nominal names stay distinct":
+    let user = newUserPlaceholderType("User")
+    let node = newUserPlaceholderType("Node")
+    check not sameType(user, node)
+    check hash(user) != hash(node)

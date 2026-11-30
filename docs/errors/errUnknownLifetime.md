@@ -77,6 +77,30 @@ void f():
 The callee stores its argument into a global, and the argument has unknown
 provenance.
 
+<a id="TRG-errUnknownLifetime-recursive-field"></a>
+### TRG-errUnknownLifetime-recursive-field
+
+<!-- expect-errors: errUnknownLifetime -->
+```kovy
+type User:
+  User* next
+User mut u
+#u.next = u
+```
+
+An uninitialized struct starts with a zero-valued pointer field. Reading
+through it before assignment has unknown provenance, so lifetime analysis
+rejects the use. Initialize the field first:
+
+<!-- expect-errors: OK -->
+```kovy
+type User:
+  User* next
+User mut u
+u.next = addr u
+#u.next = u
+```
+
 ## Near misses
 
 - Reading a scalar through a pointer with unknown contents into a local cell is
@@ -102,10 +126,12 @@ whether the effect escapes.
 
 - `tests/tLifetime.nim`: unknown return, unknown store, unknown argument
 - `tests/tLifetime.nim`: non-reference unknown values stay clean
+- `tests/tLifetime.nim`: recursive struct field summaries and escapes
 
 ## Related
 
 - [SEM-PTR-LIFETIME](../language/pointers.md#SEM-PTR-LIFETIME)
+- [SEM-TYPE-RECURSIVE](../language/types.md#SEM-TYPE-RECURSIVE)
 - [ERR-errReturnLocalPointer](errReturnLocalPointer.md#ERR-errReturnLocalPointer)
 - [ERR-errStoreLocalPointer](errStoreLocalPointer.md#ERR-errStoreLocalPointer)
 - [ERR-errArgLifetimeEscape](errArgLifetimeEscape.md#ERR-errArgLifetimeEscape)

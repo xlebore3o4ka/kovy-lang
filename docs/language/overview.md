@@ -6,8 +6,8 @@
 <a id="KOVY-OVERVIEW"></a>
 Kovy is a small statically typed language implemented in this repository. A
 source file is one indentation-sensitive program. There are no modules,
-imports, packages, or classes. `type` declarations provide user-defined type
-names at the parser and type-model level.
+imports, packages, or classes. `type` declarations provide nominal types,
+aliases, and struct-shaped types with fields and constant field defaults.
 
 ## Current feature set
 
@@ -23,15 +23,15 @@ names at the parser and type-model level.
 - `if` / `elif` / `else`, `while`, `break`, `continue`, and `return`.
 - Integer and boolean literals, calls, unary/binary operators, assignment.
 - `type` declarations: nominal types (`type X = T`), aliases (`type X as T`),
-  and struct-shaped types (`type X:`), parsed into the type model.
-- `as` cast syntax (`expr as T`), parsed into an `nkCast` node.
+  and struct types (`type X:`) with fields, constant field defaults, and
+  recursive pointer/slice/function fields.
+- Explicit `as` casts (`expr as T`) with compile-time safety checks.
 - A small fixed set of built-in functions: `println` and `assert`.
 
-There is no string type, character type, floating-point type, general
-record/struct feature beyond the parsed `type X:` form, enum, union, array
-value type, closure syntax, `for` loop, `switch`, exception, or module system.
-Type declarations and casts are not yet supported by sema or code generation;
-see [SYN-TYPE-DECL](types.md#SYN-TYPE-DECL) and
+There is no string type, character type, floating-point type, enum, union,
+array value type, closure syntax, `for` loop, `switch`, exception, or module
+system. Structs have fields but no methods or constructors; `type X:` is the
+only record feature. See [SYN-TYPE-DECL](types.md#SYN-TYPE-DECL) and
 [SYN-EXPR-CAST](expressions.md#SYN-EXPR-CAST). The only predefined functions are the built-ins
 documented in [builtins](builtins.md#KOVY-BUILTINS); there is no general
 standard library visible to Kovy source.

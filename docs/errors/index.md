@@ -46,6 +46,7 @@ in emission order.
 | `errExpressionExpected` | parser | emitted | [ERR-errExpressionExpected](errExpressionExpected.md#ERR-errExpressionExpected) |
 | `errStatementExpected` | parser | emitted | [ERR-errStatementExpected](errStatementExpected.md#ERR-errStatementExpected) |
 | `errDoesNotFit` | sema | emitted | [ERR-errDoesNotFit](errDoesNotFit.md#ERR-errDoesNotFit) |
+| `errInvalidCast` | sema | emitted | [ERR-errInvalidCast](errInvalidCast.md#ERR-errInvalidCast) |
 | `errBinaryMismatch` | sema | emitted | [ERR-errBinaryMismatch](errBinaryMismatch.md#ERR-errBinaryMismatch) |
 | `errUnaryMismatch` | sema | emitted | [ERR-errUnaryMismatch](errUnaryMismatch.md#ERR-errUnaryMismatch) |
 | `errRedeclaration` | parser, sema | emitted | [ERR-errRedeclaration](errRedeclaration.md#ERR-errRedeclaration) |
@@ -53,6 +54,7 @@ in emission order.
 | `errSliceAssignment` | sema | emitted | [ERR-errSliceAssignment](errSliceAssignment.md#ERR-errSliceAssignment) |
 | `errContextScope` | sema | emitted | [ERR-errContextScope](errContextScope.md#ERR-errContextScope) |
 | `errIllformedArgument` | parser | emitted | [ERR-errIllformedArgument](errIllformedArgument.md#ERR-errIllformedArgument) |
+| `errIllformedField` | parser, sema | emitted | [ERR-errIllformedField](errIllformedField.md#ERR-errIllformedField) |
 | `errVoidReturnValue` | sema | emitted | [ERR-errVoidReturnValue](errVoidReturnValue.md#ERR-errVoidReturnValue) |
 | `errReturnValueExpected` | sema | emitted | [ERR-errReturnValueExpected](errReturnValueExpected.md#ERR-errReturnValueExpected) |
 | `errNotCallable` | sema | emitted | [ERR-errNotCallable](errNotCallable.md#ERR-errNotCallable) |
@@ -63,6 +65,7 @@ in emission order.
 | `errNotAllPathsReturn` | sema | emitted | [ERR-errNotAllPathsReturn](errNotAllPathsReturn.md#ERR-errNotAllPathsReturn) |
 | `errUnreachableCode` | sema | emitted | [ERR-errUnreachableCode](errUnreachableCode.md#ERR-errUnreachableCode) |
 | `errForwardOutsideGlobal` | sema | emitted | [ERR-errForwardOutsideGlobal](errForwardOutsideGlobal.md#ERR-errForwardOutsideGlobal) |
+| `errTypeOutsideGlobal` | sema | emitted | [ERR-errTypeOutsideGlobal](errTypeOutsideGlobal.md#ERR-errTypeOutsideGlobal) |
 | `errFuncSignatureMismatch` | sema | emitted | [ERR-errFuncSignatureMismatch](errFuncSignatureMismatch.md#ERR-errFuncSignatureMismatch) |
 | `errFuncRedefinition` | sema | emitted | [ERR-errFuncRedefinition](errFuncRedefinition.md#ERR-errFuncRedefinition) |
 | `errUnresolvedForward` | sema/finalize | emitted | [ERR-errUnresolvedForward](errUnresolvedForward.md#ERR-errUnresolvedForward) |
@@ -72,6 +75,7 @@ in emission order.
 | `errAmbiguousFunctionReference` | sema | emitted | [ERR-errAmbiguousFunctionReference](errAmbiguousFunctionReference.md#ERR-errAmbiguousFunctionReference) |
 | `errEmptyFunctionBody` | parser | emitted | [ERR-errEmptyFunctionBody](errEmptyFunctionBody.md#ERR-errEmptyFunctionBody) |
 | `errDefaultForbidden` | sema | emitted | [ERR-errDefaultForbidden](errDefaultForbidden.md#ERR-errDefaultForbidden) |
+| `errNotCompileTimeValue` | sema | emitted | [ERR-errNotCompileTimeValue](errNotCompileTimeValue.md#ERR-errNotCompileTimeValue) |
 | `errAllocCount` | sema | emitted | [ERR-errAllocCount](errAllocCount.md#ERR-errAllocCount) |
 | `errAllocVoid` | sema | emitted | [ERR-errAllocVoid](errAllocVoid.md#ERR-errAllocVoid) |
 | `errAllocInLoop` | sema | emitted | [ERR-errAllocInLoop](errAllocInLoop.md#ERR-errAllocInLoop) |
@@ -85,7 +89,8 @@ in emission order.
 | `errStoreLocalPointer` | lifetime | emitted | [ERR-errStoreLocalPointer](errStoreLocalPointer.md#ERR-errStoreLocalPointer) |
 | `errArgLifetimeEscape` | lifetime | emitted | [ERR-errArgLifetimeEscape](errArgLifetimeEscape.md#ERR-errArgLifetimeEscape) |
 | `errUnknownLifetime` | lifetime | emitted | [ERR-errUnknownLifetime](errUnknownLifetime.md#ERR-errUnknownLifetime) |
-| `errNonConcreteType` | nimgen | emitted | [ERR-errNonConcreteType](errNonConcreteType.md#ERR-errNonConcreteType) |
+| `errNonConcreteType` | sema, nimgen | emitted | [ERR-errNonConcreteType](errNonConcreteType.md#ERR-errNonConcreteType) |
+| `errRecursiveType` | sema | emitted | [ERR-errRecursiveType](errRecursiveType.md#ERR-errRecursiveType) |
 
 ## Related indexes
 

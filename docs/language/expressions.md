@@ -104,12 +104,21 @@ int* base = s.data
 - `s[a..b]` works on slices and pointers. The finish is exclusive. The result
   is a view, not an assignable location: `s[a..b] = other` is
   `ERR-errSliceAssignment`.
-- `.data` and `.len` are slice fields. Fields are not available on pointers or
-  scalars yet.
+- `.data` and `.len` are slice fields. A declared `type X:` struct exposes its
+  own fields, for example `p.x`. Pointers and scalars have no fields:
+  `ERR-errUnknownField`.
+
+```kovy
+type Point:
+  int x
+Point p
+int x = p.x
+```
 
 Suffixes chain left to right: `s[1..3][0]`, `s[0..s.len].data`, and
 `handlers[0]()` all parse as a single postfix expression. See
-[KOVY-SLICES](slices.md#KOVY-SLICES).
+[KOVY-SLICES](slices.md#KOVY-SLICES) and
+[SEM-TYPE-FIELDS](types.md#SEM-TYPE-FIELDS).
 
 ## Unary operators
 
@@ -171,8 +180,17 @@ int b = n * m as int
 `as` is left-associative and may chain.
 
 The cast is parsed into an `nkCast` node with `value` and `typ` fields. Sema
-support is not implemented: `visit(Cast)` raises `ValueError("not implemented")`,
-so a program containing `as` does not reach lifetime analysis or nimgen. See
+checks it with `canCast` and returns the target type on success. A cast may
+cross one nominal boundary, convert a literal to a nominal type whose
+underlying type accepts it, reinterpret a pointer as another pointer type, or
+change between identical slice or function types. Casting to the same type is
+an identity. Anything else reports
+[ERR-errInvalidCast](../errors/errInvalidCast.md#ERR-errInvalidCast).
+
+Nimgen emits a Nim `cast` with the target type and the operand for a real
+conversion, and emits only the operand when the source and target are already
+the same type. See
+[SEM-TYPE-CASTS](types.md#SEM-TYPE-CASTS) and
 [INT-AST](../internals/ast.md#INT-AST-NODEKINDS).
 
 ## Binary operators
@@ -271,13 +289,15 @@ a void call directly and prefixes other expression values with `discard`.
   even when the left side is syntactically not a storage location.
 - A mutable assignment expression can be used where a mutable value is
   expected; this is how chained assignment obtains its type.
-- `expr as T` is parsed but not semantically implemented; using it aborts sema
-  with `ValueError("not implemented")` rather than producing a diagnostic.
+- `expr as T` is an explicit conversion, not an implicit fitting rule. A
+  nominal value still does not fit its underlying type without a cast, and a
+  cast does not change the type of the stored value.
 
 ## Diagnostics
 
 - [ERR-errUnknownSymbol](../errors/errUnknownSymbol.md#ERR-errUnknownSymbol)
 - [ERR-errDoesNotFit](../errors/errDoesNotFit.md#ERR-errDoesNotFit)
+- [ERR-errInvalidCast](../errors/errInvalidCast.md#ERR-errInvalidCast)
 - [ERR-errBinaryMismatch](../errors/errBinaryMismatch.md#ERR-errBinaryMismatch)
 - [ERR-errUnaryMismatch](../errors/errUnaryMismatch.md#ERR-errUnaryMismatch)
 - [ERR-errImmutableAssignment](../errors/errImmutableAssignment.md#ERR-errImmutableAssignment)

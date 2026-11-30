@@ -57,10 +57,11 @@ type UserID = int
 UserID x = 1
 ```
 
-`fits` has no `typeUser` entry, so a nominal type does not accept even its
-underlying type's values. The diagnostic prints the declared name `UserID` as
-the expected type. An alias (`type Flag as bool`) is erased and does not have
-this restriction.
+`fits` compares a nominal type with `sameType`, so a literal does not fit
+`UserID` even though its underlying type is `int`. The diagnostic prints the
+declared name `UserID` as the expected type. An explicit `1 as UserID` is
+required. An alias (`type Flag as bool`) is erased and does not have this
+restriction.
 
 <a id="TRG-errDoesNotFit-void-initializer"></a>
 ### TRG-errDoesNotFit-void-initializer
@@ -136,9 +137,11 @@ reported.
 
 - A literal fits its concrete type: `int x = 1` and `bool x = true` are valid.
 - A mutable value fits an immutable expected type through `fits`.
-- A nominal `typeUser` does not fit anything through `fits`, including its own
-  underlying type or an identical nominal type. An alias is erased to its
-  target type and uses the target's rules.
+- A nominal type fits itself: `UserID a` followed by `UserID b = a` is valid.
+  It does not fit its underlying type or a different nominal type; use an `as`
+  cast to cross that boundary.
+- An alias is erased to its target type and uses the target's rules. An alias
+  and its target therefore fit each other without a cast.
 - `void` return compatibility is handled before `fits`, so a void function
   returning a value gets `ERR-errVoidReturnValue`, not this error.
 - Assignment uses `ERR-errBinaryMismatch`.

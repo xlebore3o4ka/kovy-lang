@@ -41,10 +41,10 @@ and, for expressions, a semantic `grantsWrite` flag.
 `Expr` adds `grantsWrite*: bool`, a sema result used for pointer and slice
 write permission. `Stmt` adds no fields.
 
-`nkIndex` is slice-only. `nkSlice` applies to slices and pointers. `nkField` is
-currently used only for the slice fields `data` and `len`; struct field access
-is not implemented. `nkCast` and `nkTypeDecl` are parser productions; see
-below for their fields.
+`nkIndex` is slice-only. `nkSlice` applies to slices and pointers. `nkField`
+covers the slice fields `data` and `len` and the declared fields of a nominal
+struct. `nkCast` and `nkTypeDecl` are parser productions and are visited by
+sema; see below for their fields.
 
 ## Declarations
 
@@ -81,19 +81,26 @@ name. This lets each parameter have its own token and default value.
 - `:` stores `typeUser(name, typeStruct(...))`.
 
 `body` is the parsed block for `:` and `nil` for `=` and `as`. The block is
-kept for diagnostics and source-order inspection; the fields are copied into
-the `typeStruct` as `StructField(name, typ)` entries.
+kept for diagnostics, source-order inspection, and field initializers; the
+field types and names are also copied into the `typeStruct` as
+`StructField(name, typ)` entries. Nimgen reads a field's initializer from the
+`Decl` entries in `body` when building a default constructor.
 
 The parser records each declared name, type, and declaration token in a
-`TypeTracker` (`src/type_tracker.nim`). A parser creates its own tracker unless
-the caller passes a shared one. The tracker is not connected to sema.
+`TypeTracker` (`src/typeTracker.nim`). A parser creates its own tracker unless
+the caller passes a shared one. While parsing a `type X:` body, the tracker
+holds a name-only placeholder for `X`; `replaceType` installs the completed
+declaration and `removeType` rolls back a failed body. Sema keeps a separate
+nominal registry and a per-scope type table for semantic checks.
 
 <a id="INT-AST-CAST"></a>
 ### `Cast`
 
 `Cast.value` is the operand and `Cast.typ` is the parsed target type.
-`parseCast` builds it between `parseUnary` and `parseMulDiv`. The node has no
-sema annotations; `visit(Cast)` currently raises `ValueError`.
+`parseCast` builds it between `parseUnary` and `parseMulDiv`. Sema visits the
+operand, checks the conversion with `canCast`, and returns `Cast.typ`; a
+rejected cast reports `ERR-errInvalidCast` and returns `typeError`. Nimgen
+emits a Nim `cast` unless the operand already has the target type.
 
 ## Expression flags
 
@@ -111,7 +118,7 @@ sema annotations; `visit(Cast)` currently raises `ValueError`.
 | `Alloc.elemType` | parser | allocation element type |
 | `Index.grantsWrite` | sema | target grants write access |
 | `SliceExpr.grantsWrite` | sema | target grants write access |
-| `Field.grantsWrite` | sema | `data` on a writable slice grants write access; `len` never does |
+| `Field.grantsWrite` | sema | `data` on a writable slice grants write access; a non-slice field of a mutable struct grants write access; `len` never does |
 
 The parser initially leaves `grantsWrite`, `resolvedOverloadId`, and
 `isVoidCall` at their default `false`/`0` values.

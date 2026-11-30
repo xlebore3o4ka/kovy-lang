@@ -487,3 +487,81 @@ int diff(int* a, int* b):
 int* f(int* a, int* b):
   return a + diff(a, b)
 """).len == 0
+
+suite "lifetime analysis nominal types":
+  test "returning a local nominal slice is rejected":
+    check analyzeLifetime("""
+type S = int[]
+int[] f():
+  S s = [1, 2] as S
+  return s as int[]
+""") == @[errReturnLocalPointer]
+
+  test "a cast preserves the provenance of a local slice":
+    check analyzeLifetime("""
+type S = int[]
+int[] f(int[] p):
+  S s = p as S
+  return s as int[]
+""").len == 0
+
+  test "a struct with only scalar fields is not a reference":
+    check analyzeLifetime("""
+type S:
+  int x
+int f():
+  S s
+  return s.x
+""").len == 0
+
+  test "returning a slice stored in a local struct is rejected":
+    check analyzeLifetime("""
+type S:
+  int[] data
+int[] f():
+  S mut s
+  s.data = [1, 2]
+  return s.data
+""") == @[errReturnLocalPointer]
+
+  test "storing a local slice into a global struct field is rejected":
+    check analyzeLifetime("""
+type S:
+  int[] data
+S mut g
+void f():
+  S mut s
+  s.data = [1, 2]
+  g.data = s.data
+""") == @[errStoreLocalPointer]
+
+  test "a pointer field from a caller is accepted":
+    check analyzeLifetime("""
+type S:
+  int* p
+int* f(int* p):
+  S mut s
+  s.p = p
+  return s.p
+""").len == 0
+
+suite "lifetime analysis recursive types":
+  test "a self-pointer parameter can be stored and returned":
+    check analyzeLifetime("""
+type User:
+  User* next
+User* f(User* p):
+  User mut u
+  u.next = p
+  return u.next
+""").len == 0
+
+  test "an allocated self-pointer cannot escape":
+    check analyzeLifetime("""
+type User:
+  User* next
+User* f():
+  User mut u
+  u.next = alloc 1 of User
+  return u.next
+""") == @[errReturnLocalPointer]

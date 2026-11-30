@@ -39,6 +39,10 @@
     "message": "Type @c0 does not fit into type @c1",
     "addinfo": ""
   },
+  "errInvalidCast": {
+    "message": "Cannot cast type @c0 to type @c1",
+    "addinfo": ""
+  },
   "errRedeclaration": {
     "message": "Redeclaring the @q0 symbol",
     "addinfo": "Last declared in file @f1, line @2"
@@ -66,6 +70,10 @@
   "errIllformedArgument": {
     "message": "The argument must be a valid symbol declaration, not a function.",
     "addinfo": ""
+  },
+  "errIllformedField": {
+    "message": "Invalid struct field declaration @q0",
+    "addinfo": "A field is written as `type name` with an optional constant initializer; `mut`, functions, and type declarations are not allowed"
   },
   "errVoidReturnValue": {
     "message": "Cannot return a value from a void function",
@@ -107,6 +115,10 @@
     "message": "Forward declaration of @q0 is only allowed at global scope",
     "addinfo": ""
   },
+  "errTypeOutsideGlobal": {
+    "message": "Type @q0 can only be declared at global scope",
+    "addinfo": ""
+  },
   "errFuncSignatureMismatch": {
     "message": "Definition of @q0 does not match its forward declaration",
     "addinfo": "Forward: @c1\n  Definition: @c2"
@@ -142,6 +154,10 @@
   "errDefaultForbidden": {
     "message": "Parameter @q0 cannot have a default value",
     "addinfo": "Default parameter values are not supported"
+  },
+  "errNotCompileTimeValue": {
+    "message": "Initializer for field @q0 is not a compile-time value",
+    "addinfo": "Use a literal or a constant expression"
   },
   "errAllocCount": {
     "message": "alloc expects an integer element count, got @c0",
@@ -182,6 +198,10 @@
   "errNonConcreteType": {
     "message": "Type @c0 is not concrete",
     "addinfo": ""
+  },
+  "errRecursiveType": {
+    "message": "Type @q0 contains itself by value",
+    "addinfo": "A recursive field must be behind a pointer or a slice"
   },
   "errReturnLocalPointer": {
     "message": "Cannot return a reference to memory that does not outlive the function",

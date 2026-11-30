@@ -86,6 +86,17 @@ identifier.
   the parser. Using the name before its declaration is not.
 - An alias `type X as T` makes `X` a valid type spelling because the parser
   stores the target type under that name.
+- Inside a `type X:` body, the parser installs a name-only placeholder before
+  parsing fields. A self-reference such as `User* next` or `User[] friends` is
+  therefore valid; a by-value `User id` parses and reaches
+  `ERR-errRecursiveType` in sema.
+- A struct field line that starts with an unknown identifier reports this error
+  once, then recovery skips to the end of that field line. This avoids an
+  indentation cascade into the next field. The enclosing struct declaration is
+  discarded and its name is removed from the tracker, so a later
+  `type X = int` can reuse the name. Using the discarded struct name before
+  that point is parsed as an expression rather than a type; `S s` reports
+  `ERR-errSyntax` at `s`.
 - `mut int` is not a type syntax form at declaration level. `mut` before a
   type starts an expression statement and normally produces
   `ERR-errStatementExpected` instead.

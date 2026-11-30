@@ -47,8 +47,10 @@ principle; the parser does not construct recursive source types.
 | `typeStruct` | `newStructType(fields)` | empty | empty | `struct {a: int, ...}` |
 
 `typeUser` is a nominal type. `name` is the declared type name and `args[0]`
-is the underlying type. `typeStruct` is anonymous: its fields live in the
-`typeStruct` branch, not in `args`.
+is the underlying type. A name-only `typeUser` with empty `args` is the
+self-reference placeholder used while a `type X:` body is parsed; it equals the
+completed declaration of the same name. `typeStruct` is anonymous: its fields
+live in the `typeStruct` branch, not in `args`.
 
 `typeMutable` is used for mutable symbols, mutable parameters, mutable return
 types, and mutable dereference results. It is not a general type qualifier on
@@ -76,6 +78,9 @@ compatible with everything; many sema procedures stop after receiving it.
   empty for function types.
 - `newUserType(name, underlying)` stores the declared name in `name` and the
   underlying type in `args[0]`. It does not check that the name is unique.
+- `newUserPlaceholderType(name)` stores only the declared name and leaves `args`
+  empty. The parser installs it while reading a `type X:` body so `X*` and
+  `X[]` fields can refer to the type being declared.
 - `newStructType(fields)` stores the field list in `fields` and leaves `name`
   and `args` empty.
 
@@ -131,14 +136,15 @@ wrapper as `mut T` instead of `mutable[T]`.
 
 It does not normalize mutable types, does not erase literal types, and does not
 coerce pointers. `int` and `numberLiteral` are different types even though a
-number literal fits `int`. A `typeUser` is nominal: the name and the underlying
-type in `args[0]` must both match. Aliases never reach this comparison because
-the parser stores the target type directly.
+number literal fits `int`. A `typeUser` is nominal: only the declared name
+participates, so a name-only placeholder equals the full declaration of the
+same name and the underlying type never affects equality. Aliases never reach
+this comparison because the parser stores the target type directly.
 
 `hash` includes the kind, then the name for non-function, non-struct kinds,
 then all `args`. For function types it includes the return type and argument
 types instead of the name; for struct types it includes field names and types.
-Equal types hash equally.
+For `typeUser` it hashes the name only, so equal nominal types hash equally.
 
 ## Compatibility
 
@@ -150,9 +156,10 @@ Equal types hash equally.
 1. Either side `typeError` -> true.
 2. Strip `typeMutable` from the actual side.
 3. Strip `typeMutable` from the expected side.
-4. If either side is `typeFunc`, `typePtr`, or `typeSlice`, return
+4. If either side is `typeUser`, return `sameType`.
+5. If either side is `typeFunc`, `typePtr`, or `typeSlice`, return
    `sameType`. Slices do not convert to or from pointers.
-5. Otherwise consult:
+6. Otherwise consult:
 
 | Actual | Expected |
 |---|---|
@@ -164,9 +171,10 @@ Equal types hash equally.
 `typeVoid` matches nothing through this table. Void return compatibility is
 handled by the return checker before `fits`.
 
-`typeUser` and `typeStruct` have no entry in the fit sets, so they fit nothing
-through this step. Aliases never appear here: the parser resolves them to their
-target type.
+A nominal type therefore fits itself but not its underlying type. Aliases never
+appear here: the parser resolves them to their target type. An anonymous
+`typeStruct` is only reachable through a nominal wrapper and has no fit-set
+entry of its own.
 
 ## Conversion cost
 
@@ -189,21 +197,26 @@ pointers and function types use exact `sameType`.
 <a id="INT-TYPES-TRACKER"></a>
 ### `TypeTracker`
 
-`src/type_tracker.nim` defines the per-analysis type registry used by the
+`src/typeTracker.nim` defines the per-analysis type registry used by the
 parser:
 
 | Entry | Contents |
 |---|---|
 | `TypeEntry` | declaration `Token` and declared `Type` |
 | `defineType(name, token, typ)` | inserts a new entry; returns false on a duplicate |
+| `replaceType(name, token, typ)` | replaces a placeholder with the completed declaration |
+| `removeType(name)` | removes a declaration that failed to parse |
 | `hasType(name)` | membership test |
 | `getType(name)` | declared type |
 | `getTypeToken(name)` | declaration token for diagnostics |
 
 `newTypeTracker()` returns an empty registry. The parser registers names in
-source order, so a type name is visible only after its declaration. The tracker
-is not shared with sema yet; type declarations therefore have no semantic
-effect.
+source order, so a type name is visible only after its declaration. A `type X:`
+body temporarily installs `newUserPlaceholderType(X)`, then replaces it with
+the completed nominal struct or removes it if the body is malformed. The
+parser's tracker is file-scoped and is separate from sema's per-scope
+`typeTable` and global `nominalTypes` registry; sema uses those to resolve
+field access, check casts, and report type/value collisions.
 
 ## Coverage links
 
@@ -211,6 +224,9 @@ effect.
 - Type declarations: [SYN-TYPE-DECL](../language/types.md#SYN-TYPE-DECL)
 - User types: [SEM-TYPE-USER](../language/types.md#SEM-TYPE-USER)
 - Struct types: [SEM-TYPE-STRUCT](../language/types.md#SEM-TYPE-STRUCT)
+- Struct fields: [SEM-TYPE-FIELDS](../language/types.md#SEM-TYPE-FIELDS)
+- Recursive types: [SEM-TYPE-RECURSIVE](../language/types.md#SEM-TYPE-RECURSIVE)
+- Explicit casts: [SEM-TYPE-CASTS](../language/types.md#SEM-TYPE-CASTS)
 - `fits` table: [SEM-TYPE-FITS](../language/types.md#SEM-TYPE-FITS)
 - Cost table: [SEM-TYPE-CONVERSION-COST](../language/types.md#SEM-TYPE-CONVERSION-COST)
 - Compatibility reference: [REF-TYPE-COMPAT](../reference/type-compatibility.md#REF-TYPE-COMPAT)

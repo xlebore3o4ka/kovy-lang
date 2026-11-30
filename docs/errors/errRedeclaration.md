@@ -27,10 +27,14 @@ Redeclaring the @q0 symbol
   declaration group.
 - `Parser.parseTypeDecl`: the declared type name is already registered in the
   parser's `TypeTracker`. The addinfo uses the earlier declaration's token.
-- `Sema.visit(Decl)`: the name already exists in the current lexical scope.
+- `Sema.visit(Decl)`: the name already exists in the current lexical scope, or
+  the current scope's type table already contains it.
 - `Sema.visit(FuncDecl)`, while visiting parameter declarations: duplicate
   parameter names in the parameter scope use the same `Decl` path.
-
+- `Sema.visit(FuncDecl)`: the function name is in the current scope's type
+  table.
+- `Sema.visit(TypeDecl)`: a value or function with the same spelling is
+  already in the current scope's symbol table.
 - `Sema.visit(FuncDecl)`, `rejectNonFunctionName`: a global or nested function
   declaration collides with a visible non-function symbol.
 
@@ -139,6 +143,43 @@ if true:
 
 Branch scopes are ordinary lexical scopes for duplicate detection.
 
+<a id="TRG-errRedeclaration-type-after-value"></a>
+### TRG-errRedeclaration-type-after-value
+
+<!-- expect-errors: errRedeclaration -->
+```kovy
+int X = 1
+type X = int
+```
+
+A type and a value share one namespace inside a scope. The value's token
+supplies the addinfo.
+
+<a id="TRG-errRedeclaration-value-after-type"></a>
+### TRG-errRedeclaration-value-after-type
+
+<!-- expect-errors: errRedeclaration -->
+```kovy
+type X = int
+int X = 1
+```
+
+The declaration path checks `currentScope.typeTable` before inserting the
+symbol.
+
+<a id="TRG-errRedeclaration-function-after-type"></a>
+### TRG-errRedeclaration-function-after-type
+
+<!-- expect-errors: errRedeclaration -->
+```kovy
+type F = int
+int F():
+  return 1
+```
+
+`FuncDecl` checks the type table before overload processing and returns
+immediately.
+
 ## Near misses
 
 - A body local may shadow a parameter in the current implementation.
@@ -148,9 +189,21 @@ Branch scopes are ordinary lexical scopes for duplicate detection.
   `errFuncRedefinition`.
 - Two global functions with the same name use function-specific checks, not
   this error.
-- Type names use the parser's separate `TypeTracker`, so a type name and a
-  variable or function name may share a spelling. Only two type declarations
-  of the same name use this error on the type path.
+- A nested value declaration may shadow an outer type name. Sema checks the
+  current scope's type table, not its parent's; the parser's type name stays
+  file-scoped but no longer collides with a value in a nested scope. A nested
+  *type* declaration is not allowed at all and reports
+  `ERR-errTypeOutsideGlobal`.
+- Type names themselves are unique per file. A second `type X` after a
+  successful declaration is caught by the parser before sema runs; a failed
+  struct declaration removes its name and may be redeclared.
+
+<!-- expect-errors: OK -->
+```kovy
+type X = int
+void f():
+  int X = 1
+```
 
 ## Cascades
 
@@ -162,7 +215,7 @@ duplicate check, so an initializer error can appear before this error.
 ## Tests
 
 - `tests/tFunc.nim`: nested function conflicts
-- `tests/tSema.nim`: scopes and shadowing
+- `tests/tSema.nim`: scopes, shadowing, and type/value collisions
 
 ## Related
 
