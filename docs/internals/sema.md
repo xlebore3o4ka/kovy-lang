@@ -221,7 +221,8 @@ rather than selected by a parameter type.
 3. Each bound must fit `int`; otherwise `errSubscriptType`.
 4. Result is `slice` of the target's element type. The node
    `grantsWrite` is copied from the target; the slice value itself is not
-   mutable, so whole-slice assignment is rejected.
+   mutable, so assigning the range view emits `errSliceAssignment` while
+   writes through an index or through `data` remain available.
 
 `visit(Field)`:
 

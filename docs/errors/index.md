@@ -50,6 +50,7 @@ in emission order.
 | `errUnaryMismatch` | sema | emitted | [ERR-errUnaryMismatch](errUnaryMismatch.md#ERR-errUnaryMismatch) |
 | `errRedeclaration` | parser, sema | emitted | [ERR-errRedeclaration](errRedeclaration.md#ERR-errRedeclaration) |
 | `errImmutableAssignment` | sema | emitted | [ERR-errImmutableAssignment](errImmutableAssignment.md#ERR-errImmutableAssignment) |
+| `errSliceAssignment` | sema | emitted | [ERR-errSliceAssignment](errSliceAssignment.md#ERR-errSliceAssignment) |
 | `errContextScope` | sema | emitted | [ERR-errContextScope](errContextScope.md#ERR-errContextScope) |
 | `errIllformedArgument` | parser | emitted | [ERR-errIllformedArgument](errIllformedArgument.md#ERR-errIllformedArgument) |
 | `errVoidReturnValue` | sema | emitted | [ERR-errVoidReturnValue](errVoidReturnValue.md#ERR-errVoidReturnValue) |

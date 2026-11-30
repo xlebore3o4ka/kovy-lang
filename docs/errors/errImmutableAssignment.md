@@ -25,7 +25,10 @@ No other addinfo.
 ## Emitters
 
 - `Sema.visit(Binary)` with `tkEquals`: the left expression's type is not
-  `typeMutable`.
+  `typeMutable` and the left expression is not an `nkSlice` range. Assigning
+  a whole range such as `s[0..2] = t` emits
+  [ERR-errSliceAssignment](errSliceAssignment.md#ERR-errSliceAssignment)
+  instead.
 
 The check is about the left expression's current write permission, not about
 whether some earlier value came from a mutable source. See
@@ -126,6 +129,8 @@ write access.
   assignment *to* an immutable expression is rejected.
 - `addr` of an immutable expression is `ERR-errAddrFromImmutable` before any
   assignment is checked.
+- Assigning a whole range view, such as `s[0..2] = t`, is
+  `ERR-errSliceAssignment`, not this error.
 
 ## Cascades
 
@@ -143,4 +148,5 @@ not add a fit error. The left symbol remains unchanged in the AST.
 - [KOVY-MUTABILITY](../language/mutability.md#KOVY-MUTABILITY)
 - [SEM-MUT-WRITE](../language/mutability.md#SEM-MUT-WRITE)
 - [ERR-errAddrFromImmutable](errAddrFromImmutable.md#ERR-errAddrFromImmutable)
+- [ERR-errSliceAssignment](errSliceAssignment.md#ERR-errSliceAssignment)
 - [ERR-errBinaryMismatch](errBinaryMismatch.md#ERR-errBinaryMismatch)

@@ -18,7 +18,7 @@ type
 
     errDoesNotFit, errBinaryMismatch, errUnaryMismatch
 
-    errRedeclaration, errImmutableAssignment
+    errRedeclaration, errImmutableAssignment, errSliceAssignment
 
     errContextScope
 

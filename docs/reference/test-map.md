@@ -230,7 +230,10 @@ nimble test --hints:off --warnings:off
 | slicing a pointer returns a slice | `SYN-SLICE-RANGE`, `SEM-PTR-SLICES` |
 | range bounds must be ints | `ERR-errSubscriptType` |
 | slicing a non-slice is rejected | `ERR-errSubscriptTarget` (`TRG-errSubscriptTarget-scalar-range`) |
-| a whole sub-slice is not assignable | `ERR-errImmutableAssignment` |
+| a whole sub-slice is not assignable | `ERR-errSliceAssignment` |
+| a whole pointer range is not assignable | `ERR-errSliceAssignment` |
+| a mutable slice variable can be rebound | `SEM-MUT-WRITE` |
+| an immutable slice variable cannot be rebound | `ERR-errImmutableAssignment` |
 | an element of a sub-slice is writable | `SEM-MUT-WRITE`, `INT-NIMGEN-SLICES` |
 | an element of an immutable sub-slice is not writable | `ERR-errImmutableAssignment` |
 | addr of a mutable slice yields a pointer to a slice | `SYN-PTR-ADDR`, `SEM-TYPE-SLICE` |

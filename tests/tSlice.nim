@@ -300,6 +300,30 @@ int[] mut s = [1, 2]
 int[] t = [3, 4]
 s[0..2] = t
 """)
+    check kinds(a) == @[errSliceAssignment]
+
+  test "a whole pointer range is not assignable":
+    let a = check("""
+int* mut p = alloc 2 of int
+int[] t = [3, 4]
+p[0..2] = t
+""")
+    check kinds(a) == @[errSliceAssignment]
+
+  test "a mutable slice variable can be rebound":
+    let a = check("""
+int[] mut s = [1, 2]
+int[] t = [3, 4]
+s = t
+""")
+    check a.errors.len == 0
+
+  test "an immutable slice variable cannot be rebound":
+    let a = check("""
+int[] s = [1, 2]
+int[] t = [3, 4]
+s = t
+""")
     check kinds(a) == @[errImmutableAssignment]
 
   test "an element of a sub-slice is writable":

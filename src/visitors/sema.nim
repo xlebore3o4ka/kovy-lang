@@ -416,7 +416,12 @@ proc visit*(self: Sema, node: Binary): Type =
   if node.token.kind == tkEquals:
     if ltype.kind != typeMutable:
       discard self.visit(node.rvalue)
-      self.newError(node, errImmutableAssignment, node.lvalue.toStr(), ltype.toStr())
+      # A range is a temporary view, not assignable storage. Distinguish it
+      # from ordinary immutable lvalues so the diagnostic can suggest writing
+      # through the view's elements instead.
+      let kind = if node.lvalue.kind == nkSlice: errSliceAssignment
+                 else: errImmutableAssignment
+      self.newError(node, kind, node.lvalue.toStr(), ltype.toStr())
       return newErrorType()
 
     let inner = ltype.args[0]

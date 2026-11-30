@@ -135,14 +135,19 @@ int[] mut values = [10, 20, 30]
 values[1..3][0] = 99
 ```
 
-Assigning the sub-slice itself is not supported:
+Assigning the sub-slice view itself is not supported:
 
-<!-- expect-errors: errImmutableAssignment -->
+<!-- expect-errors: errSliceAssignment -->
 ```kovy
 int[] mut values = [10, 20, 30]
 int[] other = [1, 2]
 values[1..3] = other
 ```
+
+The range is a temporary view of the storage, not a place to store a new
+slice. Assign its elements instead. Rebinding a `mut` slice variable is a
+different operation and is allowed: `values = other` is accepted because
+`values` is declared with `mut`.
 
 ## Nested arrays
 
@@ -209,7 +214,8 @@ See [ERR-errAllocVoid](../errors/errAllocVoid.md#ERR-errAllocVoid) and
 - An array literal is a slice, not a pointer. Use `.data` to get a pointer.
 - Slices are not writable by themselves. Bind the literal to a `mut` slice
   before writing.
-- Whole-slice assignment is not supported; assign elements instead.
+- Assigning a range view is `ERR-errSliceAssignment`; assign elements instead.
+  A `mut` slice variable can still be rebound to another slice.
 - Pointer indexing is rejected. Use `#(p + i)` for pointers and `p[a..b]` for
   pointer ranges.
 - A nested literal without `of` infers from the first inner literal.

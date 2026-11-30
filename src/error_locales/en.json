@@ -55,6 +55,10 @@
     "message": "Cannot assign a value to an immutable expression",
     "addinfo": "@c0 - is immutable @c1"
   },
+  "errSliceAssignment": {
+    "message": "Cannot assign to a slice view",
+    "addinfo": "@c0 is a view of type @c1; assign its elements instead"
+  },
   "errIndent": {
     "message": "Invalid indentation",
     "addinfo": ""

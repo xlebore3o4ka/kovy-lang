@@ -108,19 +108,24 @@ int[] view = p[1..4]
 ```
 
 The sub-slice views the same storage. Writing through a sub-slice of a mutable
-slice is allowed; assigning the sub-slice object itself is not:
+slice is allowed; assigning the sub-slice view itself is not:
 
 ```kovy
 int[] mut s = [10, 20, 30]
 s[1..3][0] = 99
 ```
 
-<!-- expect-errors: errImmutableAssignment -->
+<!-- expect-errors: errSliceAssignment -->
 ```kovy
 int[] mut s = [10, 20, 30]
 int[] t = [1, 2]
 s[1..3] = t
 ```
+
+A range is a temporary view, not a storage location. To replace elements,
+assign through indexes or copy element by element. A `mut` slice variable can
+still be rebound to another slice value: `s = t` is accepted when `s` is
+declared `int[] mut s`.
 
 ## Fields
 
@@ -197,7 +202,8 @@ The last snippet type-checks; the bounds failure is a runtime
 A slice expression inherits write permission from its target:
 
 - `s[i]` is writable only when `s` is a mutable slice;
-- `s[a..b]` grants writes only when `s` is mutable;
+- `s[a..b]` grants writes only when `s` is mutable; the range itself remains
+  a view and cannot be assigned;
 - `s.data` grants writes only when `s` is mutable;
 - `s.len` never grants writes.
 
@@ -249,13 +255,15 @@ int[] s = p[0..4]
 - `p[i]` on a pointer is `ERR-errSubscriptTarget`; use `#(p + i)`.
 - A non-slice range target is `ERR-errSubscriptTarget`.
 - A non-int index or range bound is `ERR-errSubscriptType`.
-- Whole-slice assignment and field assignment are not supported.
+- Assigning a range view is `ERR-errSliceAssignment`; assign its elements
+  instead. Field assignment is `ERR-errImmutableAssignment`.
 - Fields exist only on slices. `ERR-errUnknownField` covers other targets.
 - Slices never own or free storage. The backing storage follows the same
   stack-lifetime rules as `alloc` and array literals.
 
 ## Diagnostics
 
+- [ERR-errSliceAssignment](../errors/errSliceAssignment.md#ERR-errSliceAssignment)
 - [ERR-errSubscriptTarget](../errors/errSubscriptTarget.md#ERR-errSubscriptTarget)
 - [ERR-errSubscriptType](../errors/errSubscriptType.md#ERR-errSubscriptType)
 - [ERR-errUnknownField](../errors/errUnknownField.md#ERR-errUnknownField)

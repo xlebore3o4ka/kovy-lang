@@ -150,6 +150,7 @@ All current `ErrorKind` values must have exactly one page. Status meanings:
 | `errUnaryMismatch` | sema | emitted | [ERR-errUnaryMismatch](../errors/errUnaryMismatch.md#ERR-errUnaryMismatch) |
 | `errRedeclaration` | parser/sema | emitted | [ERR-errRedeclaration](../errors/errRedeclaration.md#ERR-errRedeclaration) |
 | `errImmutableAssignment` | sema | emitted | [ERR-errImmutableAssignment](../errors/errImmutableAssignment.md#ERR-errImmutableAssignment) |
+| `errSliceAssignment` | sema | emitted | [ERR-errSliceAssignment](../errors/errSliceAssignment.md#ERR-errSliceAssignment) |
 | `errContextScope` | sema | emitted | [ERR-errContextScope](../errors/errContextScope.md#ERR-errContextScope) |
 | `errIllformedArgument` | parser | emitted | [ERR-errIllformedArgument](../errors/errIllformedArgument.md#ERR-errIllformedArgument) |
 | `errVoidReturnValue` | sema | emitted | [ERR-errVoidReturnValue](../errors/errVoidReturnValue.md#ERR-errVoidReturnValue) |

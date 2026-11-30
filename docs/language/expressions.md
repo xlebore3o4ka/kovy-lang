@@ -101,7 +101,9 @@ int* base = s.data
 
 - `s[i]` is slice-only. A pointer index is `ERR-errSubscriptTarget`; use
   `#(p + i)` instead.
-- `s[a..b]` works on slices and pointers. The finish is exclusive.
+- `s[a..b]` works on slices and pointers. The finish is exclusive. The result
+  is a view, not an assignable location: `s[a..b] = other` is
+  `ERR-errSliceAssignment`.
 - `.data` and `.len` are slice fields. Fields are not available on pointers or
   scalars yet.
 

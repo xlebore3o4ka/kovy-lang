@@ -163,7 +163,8 @@ for function elements.
 - Literal inside a loop: `ERR-errAllocInLoop`; an empty literal in a loop can
   also produce `ERR-errArrayTypeRequired`.
 - The literal produces `T[]`, not `T*`. Use `.data` for a pointer.
-- Whole-slice assignment is not supported. Assign elements instead.
+- Assigning a range view is `ERR-errSliceAssignment`. Assign elements instead;
+  a `mut` slice variable can still be rebound to another slice.
 - No heap array; there is no `new[]`.
 
 ## Examples

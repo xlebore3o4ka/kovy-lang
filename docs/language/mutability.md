@@ -86,6 +86,17 @@ int[] s = [1, 2]
 s[0] = 5
 ```
 
+A range view is also not assignable, even when it grants writes for its
+elements. Assigning the range itself is `ERR-errSliceAssignment`, not
+`ERR-errImmutableAssignment`:
+
+<!-- expect-errors: errSliceAssignment -->
+```kovy
+int[] mut s = [1, 2]
+int[] t = [3, 4]
+s[0..2] = t
+```
+
 The fields themselves are never assignable, even on a mutable slice:
 
 <!-- expect-errors: errImmutableAssignment -->

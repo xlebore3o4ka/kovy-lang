@@ -4,7 +4,7 @@
 <!-- status: current -->
 
 <a id="REF-ERROR-INDEX"></a>
-This is the complete cross-reference for the 47 current `ErrorKind` values.
+This is the complete cross-reference for the 48 current `ErrorKind` values.
 Each kind has exactly one page under `docs/errors/` and one row in
 [the error catalogue](../errors/index.md#KOVY-ERRORS-INDEX). The authoritative
 enum is `src/errors.nim`; exact message text comes from
@@ -51,6 +51,7 @@ locale entry but no call to `newError` anywhere in `src/`.
 | `errReturnDanglingMutable` | sema | emitted | 3 | `Cannot return mutable symbol @q0: its lifetime does not exceed the function scope` | [page](../errors/errReturnDanglingMutable.md#ERR-errReturnDanglingMutable) |
 | `errReturnLocalPointer` | lifetime | emitted | 7 | `Cannot return a reference to memory that does not outlive the function` | [page](../errors/errReturnLocalPointer.md#ERR-errReturnLocalPointer) |
 | `errReturnValueExpected` | sema | emitted | 3 | `Expected return value of type @c0` | [page](../errors/errReturnValueExpected.md#ERR-errReturnValueExpected) |
+| `errSliceAssignment` | sema | emitted | 2 | `Cannot assign to a slice view` | [page](../errors/errSliceAssignment.md#ERR-errSliceAssignment) |
 | `errStatementExpected` | parser | emitted | 4 | `@0 is not a statement` | [page](../errors/errStatementExpected.md#ERR-errStatementExpected) |
 | `errStoreLocalPointer` | lifetime | emitted | 3 | `Cannot store a reference to memory that does not outlive the destination` | [page](../errors/errStoreLocalPointer.md#ERR-errStoreLocalPointer) |
 | `errSubscriptTarget` | sema | emitted | 3 | `Cannot subscript a value of type @c0` | [page](../errors/errSubscriptTarget.md#ERR-errSubscriptTarget) |
@@ -75,7 +76,7 @@ locale entry but no call to `newError` anywhere in `src/`.
 | lexer | `errUnknownCharacter` |
 | lexer, parser | `errIndent` |
 | parser | `errSyntax`, `errTypeSyntax`, `errExpressionExpected`, `errStatementExpected`, `errRedeclaration`, `errEmptyFunctionBody`, `errIllformedArgument` |
-| sema | the remaining 29 emitted sema kinds |
+| sema | the remaining 30 emitted sema kinds |
 | lifetime | `errReturnLocalPointer`, `errStoreLocalPointer`, `errArgLifetimeEscape`, `errUnknownLifetime` |
 | sema/finalize | `errUnresolvedForward` |
 | nimgen | `errNonConcreteType` |
