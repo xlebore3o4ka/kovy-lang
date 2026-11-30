@@ -12,6 +12,12 @@ type
     typePtr
     typeSlice
     typeFunc
+    typeUser
+    typeStruct
+
+  StructField* = object
+    name*: string
+    typ*: Type
 
   Type* = object
     name*: string
@@ -20,6 +26,8 @@ type
     of typeFunc:
       funcReturnType*: ref Type
       funcArgTypes*: seq[Type]
+    of typeStruct:
+      fields*: seq[StructField]
     else: discard
 
 proc newNumberLitType*: Type =
@@ -55,8 +63,18 @@ proc newFuncType*(returnType: Type, argTypes: seq[Type]): Type =
   Type(name: "func", args: @[], kind: typeFunc,
        funcReturnType: ret, funcArgTypes: argTypes)
 
+proc newUserType*(name: string, underlying: Type): Type =
+  Type(name: name, args: @[underlying], kind: typeUser)
+
+proc newStructType*(fields: seq[StructField]): Type =
+  Type(name: "", args: @[], kind: typeStruct, fields: fields)
+
 proc toStr*(typ: Type): string =
-  if typ.kind == typeFunc:
+  if typ.kind == typeUser:
+    typ.name
+  elif typ.kind == typeStruct:
+    "struct {" & typ.fields.mapIt(it.name & ": " & it.typ.toStr).join(", ") & "}"
+  elif typ.kind == typeFunc:
     var s = typ.funcReturnType[].toStr
     if typ.args.len > 0:
       s &= "[" & typ.args.mapIt(it.toStr).join(", ") & "]"
@@ -89,6 +107,14 @@ proc sameType*(a, b: Type): bool =
     for i in 0 ..< a.funcArgTypes.len:
       if not sameType(a.funcArgTypes[i], b.funcArgTypes[i]):
         return false
+  of typeStruct:
+    if a.fields.len != b.fields.len:
+      return false
+    for i in 0 ..< a.fields.len:
+      if a.fields[i].name != b.fields[i].name:
+        return false
+      if not sameType(a.fields[i].typ, b.fields[i].typ):
+        return false
   else:
     if a.name != b.name:
       return false
@@ -106,6 +132,10 @@ proc hash*(typ: Type): Hash =
     result = result !& hash(typ.funcReturnType[])
     for t in typ.funcArgTypes:
       result = result !& hash(t)
+  of typeStruct:
+    for field in typ.fields:
+      result = result !& hash(field.name)
+      result = result !& hash(field.typ)
   else:
     result = result !& hash(typ.name)
   for t in typ.args:

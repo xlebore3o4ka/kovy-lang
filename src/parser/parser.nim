@@ -1,11 +1,13 @@
 import lexer, tokens
 import ../[errors, ast, types]
+import ../type_tracker
 import std/[macros, tables]
 
 type
   Parser* = ref object
     lexer*: Lexer
     errors*: ErrorContext
+    types*: TypeTracker
     highLevelExpr: bool
 
   ExpectedToken* = object
@@ -28,8 +30,10 @@ macro ifUnexpected*(t: ExpectedToken, body: untyped): untyped =
       let it {.inject, used.} = `tmp`.unexpected
       `body`
 
-proc newParser*(lexer: Lexer, errors: ErrorContext): Parser =
-  Parser(lexer: lexer, errors: errors)
+proc newParser*(lexer: Lexer, errors: ErrorContext,
+                types: TypeTracker = nil): Parser =
+  let typeTracker = if types != nil: types else: newTypeTracker()
+  Parser(lexer: lexer, errors: errors, types: typeTracker)
 
 proc nextToken(self: Parser): Token =
   self.lexer.nextTok()
@@ -56,8 +60,10 @@ proc parseExpr*(self: Parser, prevToken: Token): Expr
 proc toStr(self: Parser, typ: Type): string =
   typ.toStr()
 
-proc isType(token: Token): bool =
-  token.kind in {tkInt, tkBool, tkVoid}
+proc isType(self: Parser, token: Token): bool =
+  token.kind in {tkInt, tkBool, tkVoid} or
+    (token.kind == tkIdent and self.types != nil and
+      self.types.hasType(token.lexeme))
 
 proc parseType(self: Parser): Type =
   let t = self.nextToken()
@@ -65,6 +71,8 @@ proc parseType(self: Parser): Type =
   if   t.kind == tkInt: result = newIntType()
   elif t.kind == tkBool: result = newBoolType()
   elif t.kind == tkVoid: result = newVoidType()
+  elif t.kind == tkIdent and self.types != nil and self.types.hasType(t.lexeme):
+    result = self.types.getType(t.lexeme)
   else:
     self.newError(errTypeSyntax, t)
     return newErrorType()
@@ -109,7 +117,7 @@ proc parseType(self: Parser): Type =
       result = newSliceType(result)
 
 proc parseAlloc(self: Parser, t: Token): Expr =
-  if self.peekToken().isType():
+  if self.isType(self.peekToken()):
     let typ = self.parseType()
     return t.newAlloc(Token(kind: tkNumber, lexeme: "1", line: t.line, col: t.col, file: t.file)
       .newNumber(), typ)
@@ -299,7 +307,7 @@ proc parseStmts(self: Parser, b: Block) =
     b.stmts.add self.parseStmt()
     # An indented compound statement (branch/while/func) ends with a block whose dedent
     # already serves as the separator; an inline one ends with the following EOS.
-    if b.stmts[^1].kind in {nkBranch, nkWhile, nkFuncDecl} and self.peekToken().kind != tkEOS:
+    if b.stmts[^1].kind in {nkBranch, nkWhile, nkFuncDecl, nkTypeDecl} and self.peekToken().kind != tkEOS:
       continue
     case self.peekToken().kind
     of tkEOS:
@@ -508,10 +516,65 @@ proc parseReturn(self: Parser, t: Token): Stmt =
   let value = self.parseExpr(t).exprUnwrap()
   return t.newReturn(value)
 
+proc parseTypeDecl(self: Parser, t: Token): Stmt =
+  let name = self.expect(tkIdent, "type ident = T").ifUnexpected:
+    return it.newInvalidStmt()
+
+  if self.types.hasType(name.lexeme):
+    let previous = self.types.getTypeToken(name.lexeme)
+    self.newError(errRedeclaration, name, name.lexeme, previous.file,
+      previous.line)
+    return name.newInvalidStmt()
+
+  let operator = self.peekToken()
+  if operator.kind notin {tkEquals, tkAs, tkColon}:
+    self.newError(errSyntax, operator, "'=', 'as', or ':'", operator.mean,
+      "type " & name.lexeme & " = int")
+    return operator.newInvalidStmt()
+
+  var body: Block = nil
+  var underlying: Type
+
+  if operator.kind == tkColon:
+    body = self.parseBlock().blockUnwrap()
+
+    var fields: seq[StructField]
+    var valid = true
+    for stmt in body.stmts:
+      if stmt.kind == nkDecl:
+        let decl = Decl(stmt)
+        for entry in decl.declEntries:
+          fields.add StructField(name: entry.name, typ: decl.typ)
+      else:
+        # Struct bodies contain declarations only; functions and nested type
+        # declarations are not fields.
+        self.errors.add errors.newError(errSyntax, stmt.token.file,
+          stmt.token.line, stmt.token.col, stmt.token.lexeme.len,
+          @["declaration", stmt.token.mean, "int field"])
+        valid = false
+
+    if not valid:
+      return name.newInvalidStmt()
+
+    underlying = newStructType(fields)
+  else:
+    discard self.nextToken()
+    underlying = self.parseType()
+    if underlying.kind == typeError:
+      return name.newInvalidStmt()
+
+  let declared =
+    if operator.kind == tkAs: underlying
+    else: newUserType(name.lexeme, underlying)
+
+  discard self.types.defineType(name.lexeme, name, declared)
+  return name.newTypeDecl(operator, declared, body)
+
 proc parseStmt(self: Parser): Stmt =
   let t = self.peekToken()
 
-  if t.isType(): return self.parseDecl(self.parseType())
+  if t.kind == tkType: return self.parseTypeDecl(self.nextToken())
+  elif self.isType(t): return self.parseDecl(self.parseType())
   elif t.kind == tkIf: return self.parseBranch(self.nextToken())
   elif t.kind == tkWhile: return self.parseWhile(self.nextToken())
   elif t.kind == tkBreak: return self.parseBreak(self.nextToken())

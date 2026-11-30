@@ -29,6 +29,7 @@ type
     nkSlice
     nkField
     nkCast
+    nkTypeDecl
 
   Node* = ref object of RootObj
     kind*: NodeKind
@@ -81,6 +82,10 @@ type
     overloadId*: int  # 0 = not assigned yet
   Return* = ref object of Stmt
     value*: Expr
+  TypeDecl* = ref object of Stmt
+    operator*: Token
+    typ*: Type
+    body*: Block
   Call* = ref object of Expr
     value*: Expr
     arguments*: seq[Expr]
@@ -191,6 +196,10 @@ proc newFuncDecl*(token: Token, returnType: Type, mut: bool, arguments: seq[Decl
 
 proc newReturn*(token: Token, value: Expr): Return =
   Return(kind: nkReturn, token: token, value: value)
+
+proc newTypeDecl*(token, operator: Token, typ: Type, body: Block): TypeDecl =
+  TypeDecl(kind: nkTypeDecl, token: token, operator: operator, typ: typ,
+           body: body)
 
 proc newCall*(token: Token, value: Expr, arguments: seq[Expr]): Call =
   Call(kind: nkCall, token: token, value: value, arguments: arguments)
@@ -318,5 +327,9 @@ proc toStr*(stmt: Stmt): string =
   of nkReturn:
     let r = Return(stmt)
     "return" & (if r.value != nil: " " & r.value.toStr else: "")
+  of nkTypeDecl:
+    let d = TypeDecl(stmt)
+    "type " & d.token.lexeme & " " & d.operator.lexeme &
+      (if d.body != nil: " " & d.body.toStr else: " " & d.typ.toStr)
   of nkInvalid: ""
   else: ""
