@@ -40,6 +40,10 @@ means adding a `SYN-*` section and one row here.
 | ID | Construct | Page |
 |---|---|---|
 | `SYN-TYPE-SYNTAX` | `int`, `bool`, `void`, pointers, slices, function types | [types](../language/types.md#SYN-TYPE-SYNTAX) |
+| `SYN-TYPE-DECL` | `type` declaration forms | [types](../language/types.md#SYN-TYPE-DECL) |
+| `SYN-TYPE-USER` | nominal type form `type X = T` | [types](../language/types.md#SYN-TYPE-USER) |
+| `SYN-TYPE-ALIAS` | alias form `type X as T` | [types](../language/types.md#SYN-TYPE-ALIAS) |
+| `SYN-TYPE-STRUCT` | struct form `type X:` | [types](../language/types.md#SYN-TYPE-STRUCT) |
 | `SYN-MUT` | `mut` positions | [mutability](../language/mutability.md#SYN-MUT) |
 | `SYN-PTR-TYPE` | pointer type suffix `T*` | [pointers](../language/pointers.md#SYN-PTR-TYPE) |
 | `SYN-TYPE-SLICE` | slice type suffix `T[]` | [types](../language/types.md#SYN-TYPE-SLICE) |
@@ -53,6 +57,7 @@ means adding a `SYN-*` section and one row here.
 | `SYN-FUNC-DECL` | function declaration, forward, and definition | [functions](../language/functions.md#SYN-FUNC-DECL) |
 | `SYN-FUNC-PARAMS` | parameter list and parameter groups | [functions](../language/functions.md#SYN-FUNC-PARAMS) |
 | `SYN-STMT-DECL` | declaration as a statement | [statements](../language/statements.md#SYN-STMT-DECL) |
+| `SYN-STMT-TYPE` | type declaration as a statement | [statements](../language/statements.md#SYN-STMT-TYPE) |
 | `SYN-STMT-FUNC` | function declaration as a statement | [statements](../language/statements.md#SYN-STMT-FUNC) |
 
 <a id="REF-SYNTAX-STATEMENTS"></a>
@@ -77,6 +82,7 @@ means adding a `SYN-*` section and one row here.
 | `SYN-EXPR-CALL` | postfix calls | [expressions](../language/expressions.md#SYN-EXPR-CALL) |
 | `SYN-EXPR-POSTFIX` | index, range, and field suffixes | [expressions](../language/expressions.md#SYN-EXPR-POSTFIX) |
 | `SYN-EXPR-UNARY` | unary `+`, `-`, `not`, `#`, `addr` | [expressions](../language/expressions.md#SYN-EXPR-UNARY) |
+| `SYN-EXPR-CAST` | `as` cast expression | [expressions](../language/expressions.md#SYN-EXPR-CAST) |
 | `SYN-EXPR-BINARY` | binary and boolean operators | [expressions](../language/expressions.md#SYN-EXPR-BINARY) |
 | `SYN-EXPR-ASSIGN` | assignment expression | [expressions](../language/expressions.md#SYN-EXPR-ASSIGN) |
 | `SYN-ALLOC` | `alloc` forms | [pointers](../language/pointers.md#SYN-ALLOC) |

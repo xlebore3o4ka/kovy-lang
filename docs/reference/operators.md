@@ -30,7 +30,8 @@ exact typing rule in sema.
 | `not` | `tkNot` | unary word operator | prefix | `bool` |
 | `#` | `tkHash` | unary prefix | prefix | pointee type |
 | `addr` | `tkAddr` | unary prefix | prefix | pointer to operand type |
-| `=` | `tkEquals` | assignment | right | mutable inner type |
+| `as` | `tkAs` | cast / alias separator | left | not implemented (parser only) |
+| `=` | `tkEquals` | assignment and type declaration | right | mutable inner type; `type X = T` has no value |
 | `:` | `tkColon` | block introducer | n/a | statement structure |
 | `(` `)` | `tkLParen`, `tkRParen` | grouping, call, type | n/a | grouping/call/type |
 | `[` `]` | `tkLBracket`, `tkRBracket` | array literal, index, range, type suffix | n/a | slice `T[]`, element, or sub-slice |
@@ -93,6 +94,33 @@ assignment yields a mutable value of that inner type.
 
 There is no `+=`, `-=`, `*=`, `/=`, `++`, or `--`. Write `x = x + 1`.
 
+`=` is also the separator in a nominal type declaration, `type X = T`. That
+use is not an assignment expression: it declares a type name and produces no
+value. See [type declarations](../language/types.md#SYN-TYPE-DECL).
+
+<a id="REF-OPERATORS-CAST"></a>
+## Casts and aliases
+
+`as` has two parser roles:
+
+- in an expression it introduces a cast, `expr as T`;
+- in a type declaration it introduces an alias, `type X as T`.
+
+```kovy
+int y = x as int
+type Flag as bool
+```
+
+The cast binds between unary and multiplicative operators: `-x as int` is
+`(-x) as int`, `n * m as int` is `n * (m as int)`, and `x as int as bool` is
+`(x as int) as bool`. It is left-associative and may chain.
+
+Only the parser and AST implement casts: sema raises `ValueError("not
+implemented")` for an `nkCast` node. The alias form is fully handled by the
+parser and erases `X` to the target type. See
+[SYN-EXPR-CAST](../language/expressions.md#SYN-EXPR-CAST) and
+[SYN-TYPE-DECL](../language/types.md#SYN-TYPE-DECL).
+
 <a id="REF-OPERATORS-TYPE"></a>
 ## Operators in types
 
@@ -113,12 +141,15 @@ introduce the element type.
   Its presence in an expression context produces a parse error. Logical
   negation is `not`.
 - `;` is a statement separator token, not an expression operator.
-- `:` introduces a block after a function declaration, `if`/`elif`/`else`, or
-  `while`. It is not an expression operator.
+- `:` introduces a block after a function declaration, `if`/`elif`/`else`,
+  `while`, or a type declaration (`type X:`). It is not an expression
+  operator.
 
 ## Related
 
 - [Token reference](tokens.md#REF-TOKENS)
 - [Precedence](precedence.md#REF-PRECEDENCE)
 - [Expressions](../language/expressions.md#SYN-EXPR-BINARY)
+- [Casts](../language/expressions.md#SYN-EXPR-CAST)
+- [Type declarations](../language/types.md#SYN-TYPE-DECL)
 - [Lexical structure](../language/lexical.md#SYN-LEX-OPERATORS)

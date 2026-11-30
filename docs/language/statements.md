@@ -28,6 +28,18 @@ statement-specific error.
 
 See [declarations](declarations.md#KOVY-DECLARATIONS).
 
+<a id="SYN-STMT-TYPE"></a>
+### Type declaration statement
+
+A `type` declaration is a statement and may appear at global scope or inside a
+block. It introduces a type name rather than a variable:
+
+```kovy
+type UserID = int
+```
+
+See [type declarations](types.md#SYN-TYPE-DECL).
+
 <a id="SYN-STMT-IF"></a>
 ### `if` / `elif` / `else`
 
@@ -163,9 +175,9 @@ form.
 
 Simple statements require `EOS`. Newline and `;` both provide it. Compound
 statements normally end with a dedent. Current parser behavior skips the
-separator check after a `branch`, `while`, or `functionDecl`, which can make a
-same-line forward declaration followed by another statement legal. A missing
-separator between simple statements is `errSyntax`.
+separator check after a `branch`, `while`, `functionDecl`, or `typeDecl`, which
+can make a same-line forward declaration followed by another statement legal.
+A missing separator between simple statements is `errSyntax`.
 
 ## Diagnostics
 

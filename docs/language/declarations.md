@@ -24,6 +24,10 @@ int a = 1, b = 2
 bool mut flag = false
 ```
 
+Type declarations use a different form: `type X = T`, `type X as T`, or
+`type X:` introduce type names rather than values. See
+[SYN-TYPE-DECL](types.md#SYN-TYPE-DECL).
+
 The type is mandatory. Kovy has no `var`, `let`, `const`, `auto`, or
 initializer-based type inference. The initializer is optional. A declaration
 without an initializer is allowed; generated Nim uses `var`, so the value is

@@ -33,6 +33,7 @@ the lexer and do not appear in the grammar; there are no block comments.
 ```ebnf
 program     = { statement } EOF ;
 statement   = declaration
+            | typeDecl
             | functionDecl
             | branch
             | whileStmt
@@ -45,8 +46,8 @@ statement   = declaration
 A simple statement must be followed by `EOS`, `EOF`, or a dedent. The parser
 has two current exceptions:
 
-- after `branch`, `whileStmt`, or `functionDecl` it does not require an `EOS`
-  if the next token is not one;
+- after `branch`, `whileStmt`, `functionDecl`, or `typeDecl` it does not
+  require an `EOS` if the next token is not one;
 - a function declaration without `:` is a forward declaration even if the
   next statement starts on the same line.
 
@@ -61,9 +62,12 @@ missing separator is `errSyntax`. See
 type        = baseType { "*" | "[]"
                        | "(" [ typeArg { "," typeArg } [ "," ] ] ")" } ;
 typeArg     = [ "mut" ] type ;
-baseType    = "int" | "bool" | "void" ;
+baseType    = "int" | "bool" | "void" | IDENT ;
 ```
 
+- `IDENT` is accepted as a base type only when it names a type declared
+  earlier in the same file with `type`. The parser keeps those names in a
+  `TypeTracker`; there are no forward references and no qualified names.
 - `*` is a pointer suffix and may repeat: `int**`.
 - `[]` is a slice suffix and may repeat: `int[][]`.
 - `(` after a type starts a function type; it is not grouping.
@@ -85,6 +89,8 @@ declaration  = type [ "mut" ] IDENT [ "=" expression ]
 functionDecl = type [ "mut" ] IDENT "(" [ parameters ] ")"
                [ ":" block ] ;
 
+typeDecl     = "type" IDENT ( "=" type | "as" type | ":" block ) ;
+
 parameters   = parameterGroup { "," parameterGroup } [ "," ] ;
 parameterGroup = type [ "mut" ] IDENT [ "=" expression ]
                  { "," IDENT [ "=" expression ] } ;
@@ -103,6 +109,20 @@ Default values are parsed but rejected by sema with
 
 A function without `:` has no body and is a forward declaration. A function
 with `:` must have a non-empty body (`ERR-errEmptyFunctionBody`).
+
+A type declaration introduces one type name:
+
+- `type X = T` declares a new nominal type whose underlying type is `T`;
+- `type X as T` declares `X` as an alias for `T`;
+- `type X:` declares a nominal wrapper over an anonymous struct whose fields
+  are the declarations in the block.
+
+The `:` form always parses a block. The inline form `type X: int x` is valid
+because it is a one-declaration block; `type X: int` is not valid. A struct
+block accepts ordinary declarations, but function declarations and nested type
+declarations are rejected. Declared names are registered in source order and
+may be used in later types only. See
+[SYN-TYPE-DECL](types.md#SYN-TYPE-DECL).
 
 ## Blocks
 
@@ -144,7 +164,8 @@ orExpr      = andExpr { "or" andExpr } ;
 andExpr     = comparison { "and" comparison } ;
 comparison  = additive { ( ">" | "<" | ">=" | "<=" | "==" | "!=" ) additive } ;
 additive    = multiplicative { ( "+" | "-" ) multiplicative } ;
-multiplicative = unary { ( "*" | "/" | "%" ) unary } ;
+multiplicative = cast { ( "*" | "/" | "%" ) cast } ;
+cast        = unary { "as" type } ;
 unary       = ( "+" | "-" | "not" | "#" | "addr" ) unary | postfix ;
 postfix     = primary { "(" [ expression { "," expression } [ "," ] ] ")"
                       | "[" expression "]"
@@ -159,12 +180,18 @@ primary     = NUMBER
             | arrayLiteral ;
 ```
 
-`=` is right-associative. Comparison, `and`, `or`, addition, and
-multiplication are left-associative. Unary operators bind tighter than binary
-operators. The postfix chain also includes indexing `s[i]`, ranges `s[a..b]`,
-and field access `s.len`. A postfix call binds tighter than a unary operator,
-so `#p()` means `#(p())`, not `(#p)()`. Use `(#p)()` to call through a function
-pointer.
+`=` is right-associative. Comparison, `and`, `or`, addition,
+multiplication, and `as` are left-associative. Unary operators bind tighter
+than binary operators, and `as` binds tighter than `*`, `/`, and `%` but
+looser than unary. The postfix chain also includes indexing `s[i]`, ranges
+`s[a..b]`, and field access `s.len`. A postfix call binds tighter than a unary
+operator, so `#p()` means `#(p())`, not `(#p)()`. Use `(#p)()` to call through
+a function pointer.
+
+`as` is parsed as a cast: `-x as int` is `(-x) as int`, `n * m as int` is
+`n * (m as int)`, and `x as int as bool` is `(x as int) as bool`. Casting is
+implemented only in the parser and AST; semantic analysis of `Cast` is not
+implemented yet.
 
 `/` is integer division and is emitted as Nim `div`. `%` is the integer
 remainder and is emitted as Nim `mod`.

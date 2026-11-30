@@ -18,15 +18,16 @@ No placeholders and no addinfo.
 
 ## Emitters
 
-- `Parser.parseType`: the first token of a type is not `int`, `bool`, or
-  `void`. It reports this error, skips to the next separator, and returns
-  `typeError`.
+- `Parser.parseType`: the first token of a type is not `int`, `bool`, `void`,
+  or an identifier already registered by a `type` declaration. It reports this
+  error, skips to the next separator, and returns `typeError`.
 
 That emitter is reached from declaration types (only after a token already
 passed `isType`), function parameter types, function return types, function
-type argument types, `alloc` element types, and array `of T` element types.
-The parser does not accept user-defined type names, so any non-keyword in a
-type position is this error.
+type argument types, `alloc` element types, array `of T` element types, and the
+target type of an `as` cast. A type name is accepted only after its `type`
+declaration has been parsed; an undeclared identifier in a type position is
+this error.
 
 ## Triggers
 
@@ -49,7 +50,8 @@ type. Sema never sees a valid element type.
 int[] p = [] of x
 ```
 
-The explicit array element type must be `int`, `bool`, or `void`.
+The explicit array element type must be a valid type, such as `int` or a type
+name declared earlier.
 
 <a id="TRG-errTypeSyntax-function-type-argument"></a>
 ### TRG-errTypeSyntax-function-type-argument
@@ -79,6 +81,11 @@ identifier.
 
 - `void` is syntactically a valid type even in positions where sema or code
   generation later rejects it.
+- A name declared earlier with `type` is a valid type. For example,
+  `type UserID = int` followed by `int* p = alloc 1 of UserID` is accepted by
+  the parser. Using the name before its declaration is not.
+- An alias `type X as T` makes `X` a valid type spelling because the parser
+  stores the target type under that name.
 - `mut int` is not a type syntax form at declaration level. `mut` before a
   type starts an expression statement and normally produces
   `ERR-errStatementExpected` instead.

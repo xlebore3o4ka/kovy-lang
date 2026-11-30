@@ -54,6 +54,10 @@ implementation, including current quirks. Adding a semantic rule means adding a
 | `SEM-TYPE-PTR` | pointer types | [types](../language/types.md#SEM-TYPE-PTR) |
 | `SEM-TYPE-SLICE` | slice types | [types](../language/types.md#SEM-TYPE-SLICE) |
 | `SEM-TYPE-FUNC` | function types | [types](../language/types.md#SEM-TYPE-FUNC) |
+| `SEM-TYPE-DECL` | type declaration registration and visibility | [types](../language/types.md#SEM-TYPE-DECL) |
+| `SEM-TYPE-USER` | nominal user types | [types](../language/types.md#SEM-TYPE-USER) |
+| `SEM-TYPE-ALIAS` | type aliases | [types](../language/types.md#SEM-TYPE-ALIAS) |
+| `SEM-TYPE-STRUCT` | struct types | [types](../language/types.md#SEM-TYPE-STRUCT) |
 | `SEM-TYPE-NO-IMPLICIT` | no implicit conversions | [types](../language/types.md#SEM-TYPE-NO-IMPLICIT) |
 
 <a id="REF-SEMANTICS-DECLARATIONS"></a>

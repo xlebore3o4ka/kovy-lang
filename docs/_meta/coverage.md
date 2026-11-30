@@ -20,6 +20,7 @@ the language grows.
 | type keywords | `tkInt`, `tkBool`, `tkVoid` | [types](../language/types.md#KOVY-TYPES) |
 | boolean keywords | `tkTrue`, `tkFalse`, `tkNot`, `tkAnd`, `tkOr` | [expressions](../language/expressions.md#SYN-EXPR-LITERAL) |
 | declaration keywords | `tkMut`, `tkAlloc`, `tkOf`, `tkAddr` | [declarations](../language/declarations.md#KOVY-DECLARATIONS), [pointers](../language/pointers.md#KOVY-POINTERS) |
+| type and cast keywords | `tkType`, `tkAs` | [type declarations](../language/types.md#SYN-TYPE-DECL), [casts](../language/expressions.md#SYN-EXPR-CAST) |
 | control keywords | `tkIf`, `tkElif`, `tkElse`, `tkWhile`, `tkBreak`, `tkContinue`, `tkReturn` | [statements](../language/statements.md#KOVY-STATEMENTS) |
 
 ## Parser productions
@@ -32,12 +33,14 @@ the language grows.
 | `parseBlock` | [blocks](../language/grammar.md#SYN-GRAMMAR-BLOCK) |
 | `parseDecl` | [declarations](../language/declarations.md#SYN-DECL-GROUP) |
 | `parseFuncDecl` | [functions](../language/functions.md#SYN-FUNC-DECL) |
+| `parseTypeDecl` | [type declarations](../language/types.md#SYN-TYPE-DECL) |
 | `parseType` | [type syntax](../language/types.md#SYN-TYPE-SYNTAX) |
 | `parseAlloc` | [alloc](../language/pointers.md#SYN-ALLOC) |
 | `parseArrayLit` | [array literal](../language/arrays.md#SYN-ARRAY-LITERAL) |
 | `parsePrimary` | [primary expressions](../language/expressions.md#SYN-EXPR-PRIMARY) |
 | `parsePostfix` | [calls](../language/expressions.md#SYN-EXPR-CALL) |
 | `parseUnary` | [unary expressions](../language/expressions.md#SYN-EXPR-UNARY) |
+| `parseCast` | [casts](../language/expressions.md#SYN-EXPR-CAST) |
 | `parseMulDiv` | [precedence](../reference/precedence.md#REF-PRECEDENCE) |
 | `parseAddSub` | [precedence](../reference/precedence.md#REF-PRECEDENCE) |
 | `parseCmp` | [precedence](../reference/precedence.md#REF-PRECEDENCE) |
@@ -72,6 +75,8 @@ the language grows.
 | `nkIndex` | [slices](../language/slices.md#SYN-SLICE-INDEX) |
 | `nkSlice` | [slices](../language/slices.md#SYN-SLICE-RANGE) |
 | `nkField` | [slices](../language/slices.md#SEM-SLICE-FIELDS) |
+| `nkCast` | [casts](../language/expressions.md#SYN-EXPR-CAST) |
+| `nkTypeDecl` | [type declarations](../language/types.md#SYN-TYPE-DECL) |
 
 ## Type kinds
 
@@ -88,6 +93,8 @@ the language grows.
 | `typePtr` | `T*` | [pointers](../language/pointers.md#SYN-PTR-TYPE) |
 | `typeSlice` | `T[]` | [slices](../language/slices.md#KOVY-SLICES) |
 | `typeFunc` | `T(args)` | [types](../language/types.md#SEM-TYPE-FUNC) |
+| `typeUser` | declared name | [user types](../language/types.md#SEM-TYPE-USER) |
+| `typeStruct` | no direct spelling | [struct types](../language/types.md#SEM-TYPE-STRUCT) |
 
 ## Sema areas
 

@@ -21,9 +21,10 @@ From lowest binding to highest binding:
 | 4 | `>`, `<`, `>=`, `<=`, `==`, `!=` | left | `parseCmp` |
 | 5 | `+`, `-` | left | `parseAddSub` |
 | 6 | `*`, `/`, `%` | left | `parseMulDiv` |
-| 7 | unary `+`, `-`, `not`, `#`, `addr` | prefix, right-nested | `parseUnary` |
-| 8 | postfix call `(...)`, index `[i]`, range `[a..b]`, field `.name` | left | `parsePostfix` |
-| 9 (highest) | primary, grouping `(...)` | n/a | `parsePrimary` |
+| 7 | `as` | left | `parseCast` |
+| 8 | unary `+`, `-`, `not`, `#`, `addr` | prefix, right-nested | `parseUnary` |
+| 9 | postfix call `(...)`, index `[i]`, range `[a..b]`, field `.name` | left | `parsePostfix` |
+| 10 (highest) | primary, grouping `(...)` | n/a | `parsePrimary` |
 
 `parseExpr` is `parseAssignment`, so a full expression always starts at the
 assignment level.
@@ -35,13 +36,17 @@ assignment level.
   `(a < b) == c`, and `1 < 2 < 3` parses as `(1 < 2) < 3`, which then fails
   type checking because a `bool` is compared with an `int`.
 - `and` binds tighter than `or`. `a or b and c` parses as `a or (b and c)`.
+- `as` binds tighter than `*`, `/`, and `%`, and looser than unary operators.
+  `-a as T` parses as `(-a) as T`; `a * b as T` parses as `a * (b as T)`.
+- `as` is left-associative: `a as T as U` parses as `(a as T) as U`.
 - `not`, unary `+`, unary `-`, `#`, and `addr` bind tighter than `*`, `/`, and `%`.
   `not a and b` parses as `(not a) and b`; `-a * b` parses as `(-a) * b`.
 - Prefix unary operators nest to the right: `--x` is `-(-x)` and
   `not not b` is `not (not b)`.
 - Postfix calls, indexing, ranges, and field access bind tighter than unary
-  operators. `#p()` is `#(p())`, while `(#p)()` dereferences first and then
-  calls. `#s[0]` is `#(s[0])`, and `s[0..n].data` chains left to right.
+  operators and casts. `#p()` is `#(p())`, while `(#p)()` dereferences first
+  and then calls. `#s[0]` is `#(s[0])`, `s[0..n].data` chains left to right, and
+  `s[0] as T` is `(s[0]) as T`.
 - All postfix suffixes share one left-associative level, so `s[1..3][0]` is
   `(s[1..3])[0]` and `handlers[0]()` is `(handlers[0])()`.
 - Assignment is right-associative and has the lowest precedence. `a = b = 1`
@@ -53,6 +58,8 @@ assignment level.
   `(alloc int) + 1` because the short allocation form ends at the type.
 - `*` is both multiplicative and a type suffix. The parser only reads it as a
   pointer constructor inside `parseType`, never in an expression.
+- `as` is a parser-level cast operator. Cast semantic analysis is not
+  implemented.
 
 <a id="REF-PRECEDENCE-EXAMPLES"></a>
 ## Examples

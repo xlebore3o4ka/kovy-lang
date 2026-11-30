@@ -25,6 +25,8 @@ Redeclaring the @q0 symbol
 
 - `Parser.parseDecl`: the same name appears twice inside one variable
   declaration group.
+- `Parser.parseTypeDecl`: the declared type name is already registered in the
+  parser's `TypeTracker`. The addinfo uses the earlier declaration's token.
 - `Sema.visit(Decl)`: the name already exists in the current lexical scope.
 - `Sema.visit(FuncDecl)`, while visiting parameter declarations: duplicate
   parameter names in the parameter scope use the same `Decl` path.
@@ -47,6 +49,18 @@ int x = 1, x = 2
 
 The parser detects the duplicate before building a usable declaration and
 returns an invalid statement. The earlier token supplies the addinfo.
+
+<a id="TRG-errRedeclaration-duplicate-type"></a>
+### TRG-errRedeclaration-duplicate-type
+
+<!-- expect-errors: errRedeclaration -->
+```kovy
+type UserID = int
+type UserID = bool
+```
+
+`parseTypeDecl` checks the `TypeTracker` before parsing the body. The earlier
+type declaration supplies the file and line in the addinfo.
 
 <a id="TRG-errRedeclaration-same-scope"></a>
 ### TRG-errRedeclaration-same-scope
@@ -134,6 +148,9 @@ Branch scopes are ordinary lexical scopes for duplicate detection.
   `errFuncRedefinition`.
 - Two global functions with the same name use function-specific checks, not
   this error.
+- Type names use the parser's separate `TypeTracker`, so a type name and a
+  variable or function name may share a spelling. Only two type declarations
+  of the same name use this error on the type path.
 
 ## Cascades
 

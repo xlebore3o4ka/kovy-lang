@@ -143,6 +143,38 @@ The postfix call binding is important. These two forms parse differently:
 The first is `#(p())`: call `p`, then dereference the result. The second is
 `(#p)()`: dereference `p`, then call the resulting function value.
 
+## Cast expressions
+
+<a id="SYN-EXPR-CAST"></a>
+### `as` casts
+
+```ebnf
+cast = unary { "as" type } ;
+```
+
+An `as` cast converts the syntax tree to a target type. It sits between the
+unary and multiplicative levels: it binds tighter than `*`, `/`, and `%`, and
+looser than unary and postfix forms.
+
+```kovy
+int a = -x as int
+int b = n * m as int
+```
+
+| Expression | Parsed as |
+|---|---|
+| `-x as int` | `(-x) as int` |
+| `n * m as int` | `n * (m as int)` |
+| `x as int as bool` | `(x as int) as bool` |
+
+`Cast.toStr` prints `<value> as <type>`; a binary value is parenthesized.
+`as` is left-associative and may chain.
+
+The cast is parsed into an `nkCast` node with `value` and `typ` fields. Sema
+support is not implemented: `visit(Cast)` raises `ValueError("not implemented")`,
+so a program containing `as` does not reach lifetime analysis or nimgen. See
+[INT-AST](../internals/ast.md#INT-AST-NODEKINDS).
+
 ## Binary operators
 
 <a id="SYN-EXPR-BINARY"></a>
@@ -154,7 +186,8 @@ orExpr         = andExpr { "or" andExpr } ;
 andExpr        = comparison { "and" comparison } ;
 comparison     = additive { ( ">" | "<" | ">=" | "<=" | "==" | "!=" ) additive } ;
 additive       = multiplicative { ( "+" | "-" ) multiplicative } ;
-multiplicative = unary { ( "*" | "/" | "%" ) unary } ;
+multiplicative = cast { ( "*" | "/" | "%" ) cast } ;
+cast           = unary { "as" type } ;
 ```
 
 Precedence is documented in
@@ -238,6 +271,8 @@ a void call directly and prefixes other expression values with `discard`.
   even when the left side is syntactically not a storage location.
 - A mutable assignment expression can be used where a mutable value is
   expected; this is how chained assignment obtains its type.
+- `expr as T` is parsed but not semantically implemented; using it aborts sema
+  with `ValueError("not implemented")` rather than producing a diagnostic.
 
 ## Diagnostics
 

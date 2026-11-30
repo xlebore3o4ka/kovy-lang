@@ -14,7 +14,13 @@ Type = object
   of typeFunc:
     funcReturnType: ref Type
     funcArgTypes: seq[Type]
+  of typeStruct:
+    fields: seq[StructField]
   else: discard
+
+StructField = object
+  name: string
+  typ: Type
 ```
 
 `funcReturnType` is a `ref Type` so a function type can be recursive in
@@ -37,6 +43,12 @@ principle; the parser does not construct recursive source types.
 | `typePtr` | `newPtrType(t)` | `ptr` | `[t]` | `t*` |
 | `typeSlice` | `newSliceType(t)` | `slice` | `[t]` | `t[]` |
 | `typeFunc` | `newFuncType(ret, args)` | `func` | empty | `ret(arg, ...)` |
+| `typeUser` | `newUserType(name, t)` | declared name | `[t]` | declared name |
+| `typeStruct` | `newStructType(fields)` | empty | empty | `struct {a: int, ...}` |
+
+`typeUser` is a nominal type. `name` is the declared type name and `args[0]`
+is the underlying type. `typeStruct` is anonymous: its fields live in the
+`typeStruct` branch, not in `args`.
 
 `typeMutable` is used for mutable symbols, mutable parameters, mutable return
 types, and mutable dereference results. It is not a general type qualifier on
@@ -62,6 +74,10 @@ compatible with everything; many sema procedures stop after receiving it.
 - `newFuncType(returnType, argTypes)` stores a deep copied return type under
   `funcReturnType` and the argument list under `funcArgTypes`. `args` is
   empty for function types.
+- `newUserType(name, underlying)` stores the declared name in `name` and the
+  underlying type in `args[0]`. It does not check that the name is unique.
+- `newStructType(fields)` stores the field list in `fields` and leaves `name`
+  and `args` empty.
 
 ## String form
 
@@ -79,8 +95,10 @@ normally absent. If a function type had both `args` and `funcArgTypes`, the
 bracket part would appear even though it has no source syntax.
 
 Function parameter types print `mut T` when the argument type is
-`typeMutable`. All other kinds with one argument print `name[arg]`; pointer
-types are special-cased before that and print `T*`, and slices print `T[]`.
+`typeMutable`. `typeUser` prints only its declared name. `typeStruct` prints
+`struct {name: type, ...}` in field order. All other kinds with one argument
+print `name[arg]`; pointer types are special-cased before that and print `T*`,
+and slices print `T[]`.
 
 Examples:
 
@@ -90,6 +108,8 @@ Examples:
 | `newPtrType(newIntType())` | `int*` |
 | `newFuncType(newVoidType(), @[])` | `void()` |
 | `newFuncType(newIntType(), @[newMutableType(newIntType())])` | `int(mut int)` |
+| `newUserType("UserID", newIntType())` | `UserID` |
+| `newStructType(@[StructField(name: "x", typ: newIntType())])` | `struct {x: int}` |
 
 Sema diagnostics usually use `diagnosticTypeStr`, which prints the mutable
 wrapper as `mut T` instead of `mutable[T]`.
@@ -104,16 +124,21 @@ wrapper as `mut T` instead of `mutable[T]`.
 1. Requires equal `kind`.
 2. For function types, requires equal argument count, equal return type, and
    pairwise equal argument types.
-3. Otherwise requires equal `name`.
-4. Requires equal `args` length and pairwise equal arguments.
+3. For struct types, requires equal field count and pairwise equal field names
+   and field types in order.
+4. Otherwise requires equal `name`.
+5. Requires equal `args` length and pairwise equal arguments.
 
 It does not normalize mutable types, does not erase literal types, and does not
 coerce pointers. `int` and `numberLiteral` are different types even though a
-number literal fits `int`.
+number literal fits `int`. A `typeUser` is nominal: the name and the underlying
+type in `args[0]` must both match. Aliases never reach this comparison because
+the parser stores the target type directly.
 
-`hash` includes the kind, then the name for non-function kinds, then all
-`args`. For function types it includes the return type and argument types
-instead of the name. Equal types hash equally.
+`hash` includes the kind, then the name for non-function, non-struct kinds,
+then all `args`. For function types it includes the return type and argument
+types instead of the name; for struct types it includes field names and types.
+Equal types hash equally.
 
 ## Compatibility
 
@@ -139,6 +164,10 @@ instead of the name. Equal types hash equally.
 `typeVoid` matches nothing through this table. Void return compatibility is
 handled by the return checker before `fits`.
 
+`typeUser` and `typeStruct` have no entry in the fit sets, so they fit nothing
+through this step. Aliases never appear here: the parser resolves them to their
+target type.
+
 ## Conversion cost
 
 <a id="INT-TYPES-COST"></a>
@@ -155,9 +184,33 @@ A literal-to-concrete conversion costs 1. A mutable-to-immutable conversion
 costs 1 plus any inner conversion. Immutable-to-mutable is -1. Function
 pointers and function types use exact `sameType`.
 
+## Parser type tracking
+
+<a id="INT-TYPES-TRACKER"></a>
+### `TypeTracker`
+
+`src/type_tracker.nim` defines the per-analysis type registry used by the
+parser:
+
+| Entry | Contents |
+|---|---|
+| `TypeEntry` | declaration `Token` and declared `Type` |
+| `defineType(name, token, typ)` | inserts a new entry; returns false on a duplicate |
+| `hasType(name)` | membership test |
+| `getType(name)` | declared type |
+| `getTypeToken(name)` | declaration token for diagnostics |
+
+`newTypeTracker()` returns an empty registry. The parser registers names in
+source order, so a type name is visible only after its declaration. The tracker
+is not shared with sema yet; type declarations therefore have no semantic
+effect.
+
 ## Coverage links
 
 - User-facing type rules: [KOVY-TYPES](../language/types.md#KOVY-TYPES)
+- Type declarations: [SYN-TYPE-DECL](../language/types.md#SYN-TYPE-DECL)
+- User types: [SEM-TYPE-USER](../language/types.md#SEM-TYPE-USER)
+- Struct types: [SEM-TYPE-STRUCT](../language/types.md#SEM-TYPE-STRUCT)
 - `fits` table: [SEM-TYPE-FITS](../language/types.md#SEM-TYPE-FITS)
 - Cost table: [SEM-TYPE-CONVERSION-COST](../language/types.md#SEM-TYPE-CONVERSION-COST)
 - Compatibility reference: [REF-TYPE-COMPAT](../reference/type-compatibility.md#REF-TYPE-COMPAT)

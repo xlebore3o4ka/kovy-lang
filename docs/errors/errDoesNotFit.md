@@ -48,6 +48,20 @@ The actual type is the internal literal type and is printed as
 `numberLiteral`; the expected type is `bool`. Arithmetic such as `1 + 1`
 would already have produced concrete `int`.
 
+<a id="TRG-errDoesNotFit-nominal-type"></a>
+### TRG-errDoesNotFit-nominal-type
+
+<!-- expect-errors: errDoesNotFit -->
+```kovy
+type UserID = int
+UserID x = 1
+```
+
+`fits` has no `typeUser` entry, so a nominal type does not accept even its
+underlying type's values. The diagnostic prints the declared name `UserID` as
+the expected type. An alias (`type Flag as bool`) is erased and does not have
+this restriction.
+
 <a id="TRG-errDoesNotFit-void-initializer"></a>
 ### TRG-errDoesNotFit-void-initializer
 
@@ -122,6 +136,9 @@ reported.
 
 - A literal fits its concrete type: `int x = 1` and `bool x = true` are valid.
 - A mutable value fits an immutable expected type through `fits`.
+- A nominal `typeUser` does not fit anything through `fits`, including its own
+  underlying type or an identical nominal type. An alias is erased to its
+  target type and uses the target's rules.
 - `void` return compatibility is handled before `fits`, so a void function
   returning a value gets `ERR-errVoidReturnValue`, not this error.
 - Assignment uses `ERR-errBinaryMismatch`.

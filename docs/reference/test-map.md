@@ -284,6 +284,10 @@ the docs checker rather than through a unit test:
 - forward/signature/redefinition combinations
 - `void*` reaching `ERR-errNonConcreteType`
 - unreachable-code ranges in nested blocks
+- `type` declarations: nominal types, aliases, struct-shaped types, duplicate
+  type names, and struct-body restrictions
+- `as` cast parsing and the parser-only status of `Cast` (sema raises
+  `ValueError("not implemented")`)
 - every `TRG-*` variant on every error page
 
 See the [error index](error-index.md#REF-ERROR-INDEX) and

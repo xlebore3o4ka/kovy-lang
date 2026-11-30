@@ -55,6 +55,8 @@ quotes through `Token.mean`.
 | `tkAlloc` | `alloc` | `keyword 'alloc'` | declaration keyword |
 | `tkOf` | `of` | `keyword 'of'` | declaration keyword |
 | `tkAddr` | `addr` | `keyword 'addr'` | declaration keyword |
+| `tkType` | `type` | `keyword 'type'` | type keyword |
+| `tkAs` | `as` | `keyword 'as'` | cast keyword |
 | `tkIf` | `if` | `keyword 'if'` | control keyword |
 | `tkElif` | `elif` | `keyword 'elif'` | control keyword |
 | `tkElse` | `else` | `keyword 'else'` | control keyword |
@@ -99,8 +101,10 @@ string/character quoting token.
 | `tkLBracket`, `tkRBracket` | indexing, ranges, and the `[]` type suffix |
 | `tkDotDot` | range expression `s[a..b]` |
 | `tkDot` | field access `s.data`, `s.len` |
-| `tkEquals` | assignment and parameter defaults |
-| `tkColon` | block introducer |
+| `tkType` | type declarations `type X = T`, `type X as T`, `type X:` |
+| `tkAs` | cast expressions `expr as T` and type aliases `type X as T` |
+| `tkEquals` | assignment, parameter defaults, and `type X = T` |
+| `tkColon` | block introducer, including `type X:` |
 | `tkStar` | pointer type suffix and multiplication |
 | `tkIndent`, `tkDedent`, `tkEOS`, `tkEOF` | block and statement structure |
 

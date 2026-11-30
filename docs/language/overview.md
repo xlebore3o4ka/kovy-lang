@@ -6,7 +6,8 @@
 <a id="KOVY-OVERVIEW"></a>
 Kovy is a small statically typed language implemented in this repository. A
 source file is one indentation-sensitive program. There are no modules,
-imports, packages, classes, or user-defined types.
+imports, packages, or classes. `type` declarations provide user-defined type
+names at the parser and type-model level.
 
 ## Current feature set
 
@@ -21,11 +22,17 @@ imports, packages, classes, or user-defined types.
 - Array literals, which allocate stack storage and produce a slice.
 - `if` / `elif` / `else`, `while`, `break`, `continue`, and `return`.
 - Integer and boolean literals, calls, unary/binary operators, assignment.
+- `type` declarations: nominal types (`type X = T`), aliases (`type X as T`),
+  and struct-shaped types (`type X:`), parsed into the type model.
+- `as` cast syntax (`expr as T`), parsed into an `nkCast` node.
 - A small fixed set of built-in functions: `println` and `assert`.
 
-There is no string type, character type, floating-point type, record/struct,
-enum, union, array value type, closure syntax, `for` loop, `switch`, exception,
-or module system. The only predefined functions are the built-ins
+There is no string type, character type, floating-point type, general
+record/struct feature beyond the parsed `type X:` form, enum, union, array
+value type, closure syntax, `for` loop, `switch`, exception, or module system.
+Type declarations and casts are not yet supported by sema or code generation;
+see [SYN-TYPE-DECL](types.md#SYN-TYPE-DECL) and
+[SYN-EXPR-CAST](expressions.md#SYN-EXPR-CAST). The only predefined functions are the built-ins
 documented in [builtins](builtins.md#KOVY-BUILTINS); there is no general
 standard library visible to Kovy source.
 

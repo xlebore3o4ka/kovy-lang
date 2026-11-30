@@ -35,13 +35,16 @@ and, for expressions, a semantic `grantsWrite` flag.
 | `nkIndex` | `Index` | `Expr` | `target`, `index` |
 | `nkSlice` | `SliceExpr` | `Expr` | `target`, `start`, `finish` |
 | `nkField` | `Field` | `Expr` | `target`, `field: Token` |
+| `nkCast` | `Cast` | `Expr` | `value`, `typ: Type` |
+| `nkTypeDecl` | `TypeDecl` | `Stmt` | `operator: Token`, `typ: Type`, `body: Block` (may be nil) |
 
 `Expr` adds `grantsWrite*: bool`, a sema result used for pointer and slice
 write permission. `Stmt` adds no fields.
 
 `nkIndex` is slice-only. `nkSlice` applies to slices and pointers. `nkField` is
-currently used only for the slice fields `data` and `len`; it is the extension
-point for future structs.
+currently used only for the slice fields `data` and `len`; struct field access
+is not implemented. `nkCast` and `nkTypeDecl` are parser productions; see
+below for their fields.
 
 ## Declarations
 
@@ -64,6 +67,33 @@ Function parameters are represented as a `seq[Decl]`, one `Decl` per parameter
 name. This lets each parameter have its own token and default value.
 `FuncDecl.body == nil` means a forward declaration; a non-nil body is a
 `Block`.
+
+## Type declarations and casts
+
+<a id="INT-AST-TYPEDECL"></a>
+### `TypeDecl`
+
+`TypeDecl` is a statement whose `token` is the declared name and whose
+`operator` is `=`, `as`, or `:`. `typ` is the parsed type:
+
+- `=` stores `typeUser(name, underlying)`;
+- `as` stores the target type directly, so the alias is erased;
+- `:` stores `typeUser(name, typeStruct(...))`.
+
+`body` is the parsed block for `:` and `nil` for `=` and `as`. The block is
+kept for diagnostics and source-order inspection; the fields are copied into
+the `typeStruct` as `StructField(name, typ)` entries.
+
+The parser records each declared name, type, and declaration token in a
+`TypeTracker` (`src/type_tracker.nim`). A parser creates its own tracker unless
+the caller passes a shared one. The tracker is not connected to sema.
+
+<a id="INT-AST-CAST"></a>
+### `Cast`
+
+`Cast.value` is the operand and `Cast.typ` is the parsed target type.
+`parseCast` builds it between `parseUnary` and `parseMulDiv`. The node has no
+sema annotations; `visit(Cast)` currently raises `ValueError`.
 
 ## Expression flags
 
@@ -112,13 +142,15 @@ visited.
 - `alloc` prints `alloc <count> of <type>`;
 - array literals print `[a, b]` with ` of T` only when explicitly written;
 - index prints `target[index]`, a range prints `target[start..finish]`, and a
-  field prints `target.field`; a postfix base that is binary, unary, or `alloc`
-  is parenthesized.
+  field prints `target.field`; a postfix base that is binary, unary, cast, or
+  `alloc` is parenthesized;
+- a cast prints `<value> as <type>`; a binary value is parenthesized.
 
 `Stmt.toStr` prints blocks as `{stmt; stmt}`, declarations as
 `type name = value, ...`, and function declarations as
-`type name(args) body`. A forward declaration has no body. These strings are
-diagnostic aids, not canonical source.
+`type name(args) body`. A type declaration prints its name, operator, and
+either the block or the declared target type. A forward declaration has no
+body. These strings are diagnostic aids, not canonical source.
 
 The parser loses the distinction between `alloc int` and `alloc 1 of int` in
 `toStr`; both contain the synthetic count `1` and print as `alloc 1 of int`.

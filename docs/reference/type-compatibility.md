@@ -22,7 +22,10 @@ This page is the compact reference for Kovy's three compatibility relations:
 | `typeError` | none | recovery type |
 | `typeMutable` | `mut` | wrapper around an inner type |
 | `typePtr` | `T*` | pointer to `T` |
+| `typeSlice` | `T[]` | slice of `T` |
 | `typeFunc` | `R(A, B)` | function type |
+| `typeUser` | declared name (`type X = T`) | nominal type wrapping an underlying type |
+| `typeStruct` | none directly; `type X:` | anonymous struct type used inside a `typeUser` |
 
 <a id="REF-TYPE-COMPAT-FITS"></a>
 ## `fits`
@@ -36,8 +39,8 @@ Decision order:
 1. If either side is `typeError`, return true.
 2. If `actual` is `typeMutable`, recurse with its inner type.
 3. If `expected` is `typeMutable`, recurse with its inner type.
-4. If either side is `typeFunc` or `typePtr`, return `sameType(actual,
-   expected)`.
+4. If either side is `typeFunc`, `typePtr`, or `typeSlice`, return
+   `sameType(actual, expected)`.
 5. Otherwise, look up `actual.kind` in the fit set.
 
 | Actual kind | Fits into |
@@ -48,7 +51,10 @@ Decision order:
 | `typeBool` | `typeBool` |
 | `typeVoid` | nothing |
 | `typePtr` | identical pointer type only |
+| `typeSlice` | identical slice type only |
 | `typeFunc` | identical function type only |
+| `typeUser` | nothing through the table |
+| `typeStruct` | nothing through the table |
 | `typeError` | everything (both directions) |
 
 <a id="REF-TYPE-COMPAT-FITS-MATRIX"></a>
@@ -119,8 +125,20 @@ overloads can tie and produce `ERR-errAmbiguousCall`.
   parameter mutability;
 - for pointers: the pointee type must match recursively;
 - for slices: the element type must match recursively;
+- for structs (`typeStruct`): field count, field names, and field types must
+  match in order;
 - for other kinds: names must match, and arguments must match recursively;
 - a mutable type is **not** equal to its inner type.
+
+A `typeUser` is nominal: its name and the type in `args[0]` must both match, so
+`type X = int` never equals `int`. An alias (`type X as T`) is erased by the
+parser and compares as `T`, so `X` and `T` are equal. Because `fits` has no
+`typeUser` or `typeStruct` entry, a nominal type does not fit anything through
+the fit table, including an identical nominal type; declaration and assignment
+checks use `fits`, so `type X = int` followed by `X a` then `X b = a` reports
+`ERR-errDoesNotFit`. `conversionCost` still returns `0` for an exactly equal
+nominal type because it checks `sameType` first, so call-site overload ranking
+can accept one.
 
 There is no variance, no subtyping, and no implicit conversion among pointers
 and slices. `int*` and `void*` are different types, `int[]` and `int*` are

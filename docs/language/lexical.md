@@ -85,8 +85,8 @@ feature and can fail during parsing.
 The complete keyword set is:
 
 ```text
-addr alloc and bool break continue elif else false if int
-mut not of or return true void while
+addr alloc and as bool break continue elif else false if int
+mut not of or return true type void while
 ```
 
 Keywords are reserved in every context. See
