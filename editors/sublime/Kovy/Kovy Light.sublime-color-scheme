@@ -12,6 +12,7 @@
     "muted": "#837c70",
     "keyword": "#7b3fb5",
     "type": "#1f56c4",
+    "user_type": "#7a5a00",
     "function": "#067a58",
     "number": "#a94e06",
     "operator": "#52627a",
@@ -211,6 +212,11 @@
       "name": "Kovy primitive type",
       "scope": "storage.type.primitive.kovy",
       "foreground": "var(type)"
+    },
+    {
+      "name": "Kovy user type",
+      "scope": "storage.type.user.kovy, entity.name.type.kovy",
+      "foreground": "var(user_type)"
     }
   ]
 }

@@ -14,14 +14,18 @@
 # Scope contract:
 #   entity.name.function.kovy          function declaration name
 #   entity.name.function.call.kovy     function call target
+#   entity.name.type.kovy              type declaration name
 #   variable.parameter.kovy            function parameter
 #   variable.other.kovy                local/global value reference
 #   storage.type.primitive.kovy        int / bool / void
+#   storage.type.user.kovy             name introduced by a `type` declaration
 #   storage.modifier.mutable.kovy      mut
 #   storage.modifier.pointer.kovy      * in a type expression
 #   storage.type.slice.kovy            [] in a slice type expression
 #   keyword.other.alloc.kovy           alloc
 #   keyword.other.of.kovy              of
+#   keyword.other.type.kovy            type
+#   keyword.operator.cast.kovy         as in `expr as T` / `type X as T`
 #   keyword.operator.dereference.kovy  #
 #   keyword.operator.address-of.kovy   addr
 #   keyword.operator.range.kovy        .. in x[start..finish]
@@ -39,10 +43,12 @@
 # LSP semantic-token mapping used by the client:
 #   entity.name.function.kovy         -> function
 #   entity.name.function.call.kovy    -> function
+#   entity.name.type.kovy             -> type
 #   variable.parameter.kovy           -> parameter
 #   variable.other.kovy               -> variable
 #   variable.other.property.kovy      -> property
 #   storage.type.primitive.kovy       -> type
+#   storage.type.user.kovy            -> type
 #   storage.type.slice.kovy           -> type
 #   storage.modifier.*.kovy           -> modifier / operator
 #   keyword.*.kovy                    -> keyword / operator
@@ -65,6 +71,19 @@ variables:
   ident: '[A-Za-z_][A-Za-z0-9_]*'
   type_keyword: '(?:int|bool|void)'
   control_keyword: '(?:if|elif|else|while|return|break|continue)'
+  # The syntax cannot read the parser's TypeTracker, so a declaration that
+  # starts with a user type is recognized by its shape: a type name, optional
+  # suffixes, optional `mut`, and the declared name.  A suffixed declaration
+  # type must start uppercase: without that cue `a* b` (multiplication) is
+  # indistinguishable from `a* b` (pointer declaration) because the lexer
+  # ignores whitespace.  Plain lowercase names still work because two bare
+  # identifiers are not a valid expression statement.  This lookahead is only
+  # used at declaration boundaries; function type arguments are limited to one
+  # nesting level because Sublime's regex engine has no recursion.
+  user_type_decl: '(?:[A-Z][A-Za-z0-9_]*(?:\*+|\[[ \t]*\]|\([^()\n]*\))*|[A-Za-z_][A-Za-z0-9_]*)(?:[ \t]+mut)?[ \t]+[A-Za-z_][A-Za-z0-9_]*\b'
+  # Parameters are an unambiguous type position, so a lowercase user type may
+  # carry a suffix there without clashing with an expression.
+  user_type_param: '[A-Za-z_][A-Za-z0-9_]*(?:\*+|\[[ \t]*\]|\([^()\n]*\))*(?:[ \t]+mut)?[ \t]+[A-Za-z_][A-Za-z0-9_]*\b'
 
 contexts:
   # Every context includes this match, so `--` is highlighted even inside
@@ -89,10 +108,46 @@ contexts:
   # of an inline block.  Declarations and control statements get their own
   # contexts; everything else is an expression statement.
   statement-start:
+    - match: '(?:^|(?<=[;:\)]))[ \t]*(?=\btype\b)'
+      push: type-declaration
     - match: '(?:^|(?<=[;:\)]))[ \t]*(?={{type_keyword}}\b)'
       push: declaration
     - match: '(?:^|(?<=[;:\)]))[ \t]*(?={{control_keyword}}\b)'
       push: control-statement
+    # A declaration whose type is declared later by `type`.  Control keywords
+    # are checked first so `if x:` is not mistaken for `if` + name.
+    - match: '(?:^|(?<=[;:\)]))[ \t]*(?={{user_type_decl}})'
+      push: declaration
+
+  # type NAME = T / type NAME as T / type NAME: block
+  type-declaration:
+    - meta_scope: meta.declaration.kovy
+    - match: '\btype\b'
+      scope: keyword.other.type.kovy
+      push: type-declaration-name
+    - match: '\bas\b'
+      scope: keyword.operator.cast.kovy
+      push: type-expression
+    - match: '='
+      scope: keyword.operator.assignment.kovy
+      push: type-expression
+    - match: ':'
+      scope: punctuation.section.block.begin.kovy
+      pop: true
+    - match: ';'
+      scope: punctuation.terminator.statement.kovy
+      pop: true
+    - match: '(?=\n)'
+      pop: true
+    - match: '[^\s]'
+      scope: invalid.illegal.unexpected-character.kovy
+
+  type-declaration-name:
+    - match: '{{ident}}'
+      scope: entity.name.type.kovy
+      pop: true
+    - match: '(?=\S)'
+      pop: true
 
   # type [mut] NAME [= expression] { , NAME [= expression] }
   # or
@@ -102,6 +157,13 @@ contexts:
     - include: type
     - match: '\b(mut)\b'
       scope: storage.modifier.mutable.kovy
+    # `Type name`, `Type* name`, `Type[] name`, `Type(args) name`, and the
+    # `mut`-return form.  The lookahead keeps a declaration's own name from
+    # being mistaken for its type.
+    - match: '(?={{user_type_decl}})({{ident}})'
+      captures:
+        1: storage.type.user.kovy
+      push: type-suffix
     - match: '({{ident}})(?=[ \t]*\()'
       captures:
         1: entity.name.function.kovy
@@ -157,6 +219,10 @@ contexts:
     - include: type
     - match: '\b(mut)\b'
       scope: storage.modifier.mutable.kovy
+    - match: '(?={{user_type_param}})({{ident}})'
+      captures:
+        1: storage.type.user.kovy
+      push: type-suffix
     - match: '({{ident}})'
       captures:
         1: variable.parameter.kovy
@@ -171,12 +237,20 @@ contexts:
       scope: storage.type.primitive.kovy
       push: type-suffix
 
+  # An identifier in an unambiguous type position (after `alloc`, `of`, `as`,
+  # or `=` in a type declaration) is a type introduced by `type`.
+  user-type:
+    - match: '\b{{ident}}\b'
+      scope: storage.type.user.kovy
+      push: type-suffix
+
   # `type` is normally included into a context that owns the surrounding
   # declaration/parameter/type-argument list.  When a type is pushed directly
-  # (after `alloc` or `of`), this wrapper pops when the type-suffix ends.
+  # (after `alloc`, `of`, or `as`), this wrapper pops when the type-suffix ends.
   type-expression:
     - match: '[ \t]+'
     - include: type
+    - include: user-type
     - match: '(?=[\s\S])'
       pop: true
 
@@ -210,6 +284,7 @@ contexts:
     - match: '\b(mut)\b'
       scope: storage.modifier.mutable.kovy
     - include: type
+    - include: user-type
     # Groups accept free layout, so allow newlines between type arguments.
     - match: '\n'
     - match: '[^\s]'
@@ -265,10 +340,16 @@ contexts:
       scope: keyword.control.flow.return.kovy
     - match: '\b(and|or|not)\b'
       scope: keyword.operator.logical.kovy
+    # `expr as T`, including `as User*` and `as User[]`.  The type after `as`
+    # is unambiguous: identifiers there are declared type names.
+    - match: '\bas\b'
+      scope: keyword.operator.cast.kovy
+      push: type-expression
     # `alloc int` and `alloc int*` use the short allocation form; parse the
     # following type with the dedicated type context so pointer suffixes and
-    # function types are scoped correctly.
-    - match: '\balloc\b(?=[ \t]*{{type_keyword}}\b)'
+    # function types are scoped correctly.  A user type is the short form unless
+    # it is immediately followed by `of`, which makes it the allocation count.
+    - match: '\balloc\b(?=[ \t]*(?:{{type_keyword}}\b|{{ident}}\b(?![ \t]*\bof\b)))'
       scope: keyword.other.alloc.kovy
       push: type-expression
     - match: '\balloc\b'
