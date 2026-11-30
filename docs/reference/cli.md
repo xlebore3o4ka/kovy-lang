@@ -239,7 +239,7 @@ are not printed in this mode. A clean check still emits a report, with an empty
 | `length` | Diagnostic marker length in characters |
 | `sourceLine` | Source text of the reported line |
 
-JSON uses `line` then `column`; the human format prints `(column,line)`.
+JSON uses `line` then `column`; the human format also prints `(line,column)`.
 
 Usage, input, and locale errors remain human-readable on stderr and return `2`,
 even with `--json`.

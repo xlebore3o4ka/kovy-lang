@@ -175,7 +175,7 @@ proc formatError*(ctx: ErrorContext, ft: FileTracker, err: Error): string =
 
   let marker = if err.length < 2: "^" else: "~"
 
-  result.add path & "(" & $err.col & "," & $err.line & ") [" & $err.kind & "]\n"
+  result.add path & "(" & $err.line & "," & $err.col & ") [" & $err.kind & "]\n"
   result.add "  |\n"
   result.add "  | " & lineText & "\n"
   result.add "  V " & " ".repeat(err.col - 1) & marker.repeat(err.length) & "\n"

@@ -38,6 +38,12 @@ proc suggestion(analysis: Analysis): string =
     if error.kind == errUnknownSymbol and error.placeholders.len > 1:
       return error.placeholders[1]
 
+suite "diagnostic formatting":
+  test "formatted locations put line before column":
+    let a = analyze("int x = missing\n")
+    check a.formatted.len == 1
+    check a.formatted[0].startsWith("<test>(1,9) [errUnknownSymbol]")
+
 suite "array literals":
   test "infers the element type from the first element":
     let a = analyze("""

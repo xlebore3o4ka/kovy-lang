@@ -184,6 +184,7 @@ nimble test --hints:off --warnings:off
 
 | Test | Covers |
 |---|---|
+| formatted locations put line before column | `SEM-PIPELINE-DIAGNOSTICS`, `INT-ERROR-FORMATTING` |
 | infers the element type from the first element | `SEM-ARR-INFERENCE` |
 | infers bool elements | `SEM-ARR-INFERENCE` |
 | uses the explicit element type | `SEM-ARR-INFERENCE`, `SYN-ARRAY-LITERAL` |

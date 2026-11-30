@@ -85,7 +85,7 @@ would raise during formatting.
 The exact layout is:
 
 ```text
-<path>(<col>,<line>) [<ErrorKind>]
+<path>(<line>,<col>) [<ErrorKind>]
   |
   | <source line>
   V <spaces><markers>
@@ -95,7 +95,7 @@ The exact layout is:
 
 Details:
 
-- The location order is `(col,line)`, not the more common `(line,col)`.
+- The location order is `(line,col)`: the source line first, then the column.
 - The marker is `^` when `length < 2`, otherwise `~`.
 - The marker line uses `length` copies of the marker.
 - The `V` line has `col - 1` spaces before the marker.
@@ -110,11 +110,11 @@ Details:
 Example:
 
 ```text
-file.kovy(7,3) [errDoesNotFit]
+file.kovy(3,10) [errDoesNotFit]
   |
   | bool x = 1
-  V        ^
-Type `int` does not fit into type `bool`
+  V          ^
+Type `numberLiteral` does not fit into type `bool`
 ```
 
 ### `formatMessage` and `formatAddinfo`

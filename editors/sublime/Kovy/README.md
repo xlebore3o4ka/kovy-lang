@@ -122,7 +122,7 @@ The details tab shows the diagnostic under the caret using the compiler's
 own layout:
 
 ```text
-/home/me/game.kovy(13,2) [errUnknownSymbol] sema
+/home/me/game.kovy(2,13) [errUnknownSymbol] sema
   |
   | int value = conter
   V             ~~~~~~
@@ -131,8 +131,8 @@ Unknown symbol: 'conter'
 Docs: Ctrl+Alt+G opens the error reference.
 ```
 
-It includes the kind, phase, file, column, line, source line, message, and
-`addinfo`.  The `(column,line)` location and the `|` / `V` layout match the
+It includes the kind, phase, file, line, column, source line, message, and
+`addinfo`.  The `(line,column)` location and the `|` / `V` layout match the
 `kovy check` output.  The tab is a normal read-only scratch view, created the
 same way as a Terminus view: it has its own tab, can be moved to another group,
 and can be closed like any other tab.  In `"manual"` mode it stays open and
@@ -143,7 +143,7 @@ When the details tab is narrower than 80 columns, the header switches to a
 shorter two-line form with the immediate folder and file name:
 
 ```text
-kovy-test/game.kovy(13,2)
+kovy-test/game.kovy(2,13)
 [errUnknownSymbol] sema
   |
   | int value = conter

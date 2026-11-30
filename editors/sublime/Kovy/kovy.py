@@ -184,14 +184,14 @@ def _format_diagnostic(view, diagnostic, narrow=False):
     marker = "^" if length < 2 else "~"
     marker = marker * max(1, length)
     if narrow:
-        header = "%s(%d,%d)" % (_short_path(view), column, line)
+        header = "%s(%d,%d)" % (_short_path(view), line, column)
         context = "[%s]" % kind
         if phase:
             context += " " + phase
         lines = [header, context, "  |", "  | " + source_line]
         lines.append("  | " + " " * max(0, column - 1) + marker)
     else:
-        header = "%s(%d,%d) [%s]" % (path, column, line, kind)
+        header = "%s(%d,%d) [%s]" % (path, line, column, kind)
         if phase:
             header += " " + phase
         lines = [header, "  |", "  | " + source_line]
