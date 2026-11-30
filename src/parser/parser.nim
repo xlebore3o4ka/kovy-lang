@@ -325,10 +325,14 @@ proc parseStmts(self: Parser, b: Block) =
         "...; " & self.peekToken().lexeme & "` or `...\\n " & self.peekToken().lexeme)
       break
 
-proc parseBlock(self: Parser,
-                requireBody: bool = false): tuple[ok: bool, res: Stmt] =
-  let colon = self.expect(tkColon, "...: " & self.peekToken().lexeme & " ...").ifUnexpected:
-    return (false, it.newInvalidStmt())
+proc parseBlock(self: Parser, requireBody: bool = false,
+                preColon: Token = Token()): tuple[ok: bool, res: Stmt] =
+  var colon: Token
+  if preColon.kind == tkColon:
+    colon = preColon
+  else:
+    colon = self.expect(tkColon, "...: " & self.peekToken().lexeme & " ...").ifUnexpected:
+      return (false, it.newInvalidStmt())
 
   if requireBody and self.peekToken().kind in {tkEOS, tkEOF, tkDedent}:
     self.newError(errEmptyFunctionBody, colon)
@@ -536,7 +540,13 @@ proc parseTypeDecl(self: Parser, t: Token): Stmt =
   var underlying: Type
 
   if operator.kind == tkColon:
-    body = self.parseBlock().blockUnwrap()
+    let colon = self.nextToken()
+    if self.peekToken().kind in {tkEOS, tkEOF, tkDedent}:
+      self.newError(errSyntax, self.peekToken(), "declaration",
+        self.peekToken().mean, "int field")
+      return name.newInvalidStmt()
+
+    body = self.parseBlock(preColon = colon).blockUnwrap()
 
     var fields: seq[StructField]
     var valid = true
@@ -545,12 +555,22 @@ proc parseTypeDecl(self: Parser, t: Token): Stmt =
         let decl = Decl(stmt)
         for entry in decl.declEntries:
           fields.add StructField(name: entry.name, typ: decl.typ)
+      elif stmt.kind == nkInvalid or
+           (stmt.kind == nkExprStmt and ExprStmt(stmt).expr.kind == nkInvalid):
+        # The statement itself is already malformed; its error was reported
+        # while it was parsed, so do not report a second one here.
+        valid = false
       else:
         # Struct bodies contain declarations only; functions and nested type
         # declarations are not fields.
+        let found =
+          case stmt.kind
+          of nkFuncDecl: "function declaration"
+          of nkTypeDecl: "type declaration"
+          else: stmt.token.mean
         self.errors.add errors.newError(errSyntax, stmt.token.file,
           stmt.token.line, stmt.token.col, stmt.token.lexeme.len,
-          @["declaration", stmt.token.mean, "int field"])
+          @["declaration", found, "int field"])
         valid = false
 
     if not valid:

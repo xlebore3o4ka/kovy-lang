@@ -329,7 +329,10 @@ proc toStr*(stmt: Stmt): string =
     "return" & (if r.value != nil: " " & r.value.toStr else: "")
   of nkTypeDecl:
     let d = TypeDecl(stmt)
+    let target =
+      if d.typ.kind == typeUser and d.typ.args.len > 0: d.typ.args[0].toStr
+      else: d.typ.toStr
     "type " & d.token.lexeme & " " & d.operator.lexeme &
-      (if d.body != nil: " " & d.body.toStr else: " " & d.typ.toStr)
+      (if d.body != nil: " " & d.body.toStr else: " " & target)
   of nkInvalid: ""
   else: ""
